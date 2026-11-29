@@ -35,6 +35,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Run Node.js tests
+        run: node --test
       - name: Run AWDP corpus
         run: node tests/awdp-corpus/run.js
       - name: Check JavaScript syntax
