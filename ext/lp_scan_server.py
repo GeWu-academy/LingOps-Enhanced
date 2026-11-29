@@ -2540,7 +2540,7 @@ JOBS_LOCK = threading.Lock()
 
 # ---------------------------------------------------------------- HTTP 服务
 
-ALLOWED_ORIGIN_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
+ALLOWED_ORIGIN_HOSTS = {"localhost"}
 
 
 def cors_headers(origin: str | None) -> dict:
@@ -2550,8 +2550,20 @@ def cors_headers(origin: str | None) -> dict:
         "Access-Control-Max-Age": "600",
     }
     if origin:
-        host = urlsplit(origin).hostname or ""
-        if host in ALLOWED_ORIGIN_HOSTS or host.startswith("127."):
+        try:
+            parsed = urlsplit(origin)
+        except ValueError:
+            return headers
+        if parsed.scheme not in {"http", "https"}:
+            return headers
+        host = parsed.hostname or ""
+        allowed = host in ALLOWED_ORIGIN_HOSTS
+        if not allowed:
+            try:
+                allowed = ipaddress.ip_address(host).is_loopback
+            except ValueError:
+                allowed = False
+        if allowed:
             headers["Access-Control-Allow-Origin"] = origin
     else:
         headers["Access-Control-Allow-Origin"] = "*"
