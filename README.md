@@ -4,7 +4,7 @@
 > 基于 [灵控 LingOps v0.2.0](https://github.com/zhanglinglingc/lingops) 二次增强，官方二进制零修改。
 
 ![platform](https://img.shields.io/badge/platform-macOS%20arm64%20%7C%20Windows%20x64-blue)
-![version](https://img.shields.io/badge/version-1.3.3-green)
+![version](https://img.shields.io/badge/version-1.3.9-green)
 ![docs](https://img.shields.io/badge/docs-23%20%E7%AB%A0-orange)
 
 > 📄 网页版介绍页：**<https://gewu-academy.github.io/LingOps-Enhanced/>**
@@ -357,7 +357,7 @@ sqlite3 data/lingops.db "select count(*) from vulnerability_templates;"      # �
 sqlite3 data/lingops.db "select count(*) from vulnerability_scan_rules;"     # ≈759
 
 # 4) 注入层版本对得上
-grep -o "VERSION = '[0-9.]*'" frontend/dist/assets_v2/lp-ext/awdpplus.js     # '1.3.8'
+grep -o "VERSION = '[0-9.]*'" frontend/dist/assets_v2/lp-ext/awdpplus.js     # '1.3.9'
 
 # 5) 只有用 ARTEX 才看这条（可选组件，要 PostgreSQL + LLM）
 grep "skill directory" /tmp/lingops-artex.log    # 必须是 <你的安装目录>/artex/skills
@@ -612,6 +612,6 @@ python3 ext/tools/patch_labels.py           # 幂等补齐
 
 ### 变更记录
 
-见 [CHANGELOG.md](CHANGELOG.md)。当前版本 **v1.3.2**。
+见 [CHANGELOG.md](CHANGELOG.md)。当前版本 **v1.3.9**。
 
 完整教程见 [`docs/README.md`](docs/README.md)（24 章，5000+ 行）。
