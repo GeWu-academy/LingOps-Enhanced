@@ -1,0 +1,49 @@
+name: Regression checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run Python unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Check Python syntax
+        run: python -m compileall -q ext cli tests
+
+  audit-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run AWDP corpus
+        run: node tests/awdp-corpus/run.js
+      - name: Check JavaScript syntax
+        run: |
+          for file in frontend/dist/assets_v2/lp-ext/*.js cli/*.js tests/awdp-corpus/*.js tests/awdp-corpus/oracle/*.js; do
+            node --check "$file"
+          done
+      - name: Check shell syntax
+        run: |
+          for file in ./*.sh ext/*.sh cli/awdp-audit; do
+            bash -n "$file"
+          done
