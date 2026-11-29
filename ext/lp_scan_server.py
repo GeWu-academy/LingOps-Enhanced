@@ -2744,10 +2744,11 @@ class Handler(BaseHTTPRequestHandler):
             params = self._json_body()
             if params is None:
                 return
-            targets = (params.get("targets") or "").strip()
-            if not targets:
+            targets = params.get("targets")
+            if not isinstance(targets, str) or not targets.strip():
                 self._send(400, {"error": "请填写探测目标"})
                 return
+            targets = targets.strip()
             try:
                 timeout = min(5.0, max(0.2, float(params.get("timeout") or 1.0)))
             except Exception:
@@ -2765,7 +2766,8 @@ class Handler(BaseHTTPRequestHandler):
             params = self._json_body()
             if params is None:
                 return
-            if not (params.get("targets") or "").strip():
+            targets = params.get("targets")
+            if not isinstance(targets, str) or not targets.strip():
                 self._send(400, {"error": "请填写扫描目标"})
                 return
             job = Job(params)
