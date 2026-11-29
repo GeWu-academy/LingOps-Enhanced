@@ -152,7 +152,9 @@ function collectFromDir(root, opts, engine) {
   const exRes = opts.exclude.map(globToRe);
   const walk = (dir, rel) => {
     let ents;
-    try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+    try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) {
+      throw new Error(`无法读取目录 ${dir}: ${e.message}`);
+    }
     for (const ent of ents) {
       const full = path.join(dir, ent.name);
       const r = rel ? `${rel}/${ent.name}` : ent.name;
@@ -327,7 +329,7 @@ async function main() {
       const res = engine.analyzeText(f.path, f.text, f.lang, { lowConfidence: opts.lowconf });
       for (const r of res) raw.push(r);
     } catch (e) {
-      if (!opts.quiet) console.error(`  ! 分析失败 ${f.path}: ${e.message}`);
+      throw new Error(`分析失败 ${f.path}: ${e.message}`);
     }
   }
 
