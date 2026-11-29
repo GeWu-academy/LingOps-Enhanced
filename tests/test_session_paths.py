@@ -44,6 +44,23 @@ class SessionPathTests(unittest.TestCase):
         session.mkdir()
         self.assertEqual(scan.awdp_session_dir(session.name), str(session.resolve()))
 
+    def test_same_name_sessions_in_one_second_do_not_overwrite(self):
+        class FrozenDateTime(scan.datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 1, 2, 3, 4, 5, tzinfo=tz)
+
+        params = {'name': 'upload.zip', 'files': [{'path': 'index.php', 'text': 'first'}]}
+        with patch.object(scan.datetime, 'datetime', FrozenDateTime):
+            first = scan.create_awdp_session(params, 'http://127.0.0.1:12801')
+            params['files'][0]['text'] = 'second'
+            second = scan.create_awdp_session(params, 'http://127.0.0.1:12801')
+
+        self.assertNotEqual(first['id'], second['id'])
+        self.assertNotEqual(first['dir'], second['dir'])
+        self.assertEqual((Path(first['dir']) / 'src' / 'index.php').read_text(), 'first')
+        self.assertEqual((Path(second['dir']) / 'src' / 'index.php').read_text(), 'second')
+
     def test_missing_or_invalid_session_is_not_found(self):
         for name in ['', 'missing', '../outside', '/outside', 'a/b']:
             with self.subTest(name=name):
