@@ -418,7 +418,7 @@
       var rc = (r && r.code === 0 && r.data && typeof r.data.content === 'string') ? r.data.content : '';
       if (rc && !isErrorContent(rc)) {
         push(c);
-        addRow({ path: c, kind: 'file', content: rc, flags: extractFlags(rc, ui.loose.checked) });
+        addRow({ shellId: shellId, path: c, kind: 'file', content: rc, flags: extractFlags(rc, ui.loose.checked) });
       }
       setProgress(10 + (i + 1) / commons.length * 15);
     }
@@ -450,6 +450,7 @@
       var flags = content ? extractFlags(content, ui.loose.checked) : [];
       if (flags.length) hits++;
       addRow({
+        shellId: shellId,
         path: path,
         kind: ok ? 'file' : 'dir',
         content: content,
@@ -487,7 +488,7 @@
       (row.content ? '<button class="lp-fh-btn ghost lp-fh-view">查看</button>' : '') + '</td>';
 
     var btnTask = tr.querySelector('.lp-fh-task');
-    if (btnTask) btnTask.onclick = function () { createTask(row.path, btnTask); };
+    if (btnTask) btnTask.onclick = function () { createTask(row, btnTask); };
     var btnView = tr.querySelector('.lp-fh-view');
     if (btnView) btnView.onclick = function () {
       ui.preview.querySelector('pre').textContent = row.content;
@@ -503,8 +504,9 @@
   }
 
   function addRow(row) {
+    row.shellId = row.shellId || S.shellId;
     for (var i = 0; i < S.rows.length; i++) {
-      if (S.rows[i].path === row.path) return;   // 去重
+      if (S.rows[i].path === row.path && S.rows[i].shellId === row.shellId) return;
     }
     S.rows.push(row);
     ui.rows.appendChild(renderRow(row));
@@ -542,19 +544,19 @@
       if (!content) { toast('文件不存在或为空', '#f59e0b'); return; }
       if (isErrorContent(content)) { toast('无法读取：' + content.slice(0, 60), '#ff4d4f'); return; }
       var flags = extractFlags(content, ui.loose.checked);
-      addRow({ path: path, kind: 'file', content: content, flags: flags });
+      addRow({ shellId: id, path: path, kind: 'file', content: content, flags: flags });
       ui.preview.querySelector('pre').textContent = content;
       ui.preview.style.display = 'flex';
       if (flags.length) toast('找到 ' + flags.join(' '));
     });
   }
 
-  function createTask(path, btn) {
+  function createTask(row, btn) {
     if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
-    api('POST', '/flag/tasks', { shell_id: S.shellId, flag_path: path, interval: 30 }).then(function (j) {
+    return api('POST', '/flag/tasks', { shell_id: row.shellId, flag_path: row.path, interval: 30 }).then(function (j) {
       if (j && j.code === 0) {
         if (btn) btn.textContent = '已加入 ✓';
-        toast('已创建 Flag 监控任务: ' + path);
+        toast('已创建 Flag 监控任务: ' + row.path);
         refreshOfficialList();
       } else {
         if (btn) { btn.disabled = false; btn.textContent = '加入监控'; }
@@ -564,13 +566,13 @@
   }
 
   function addAllTasks() {
-    var paths = S.rows.filter(function (r) { return r.kind === 'file'; }).map(function (r) { return r.path; });
-    if (!paths.length) { toast('没有可加入的路径', '#f59e0b'); return; }
-    if (!confirm('将把 ' + paths.length + ' 个路径提交为 Flag 监控任务，继续？')) return;
+    var rows = S.rows.filter(function (r) { return r.kind === 'file'; });
+    if (!rows.length) { toast('没有可加入的路径', '#f59e0b'); return; }
+    if (!confirm('将把 ' + rows.length + ' 个路径提交为 Flag 监控任务，继续？')) return;
     var n = 0;
     (function next(i) {
-      if (i >= paths.length) { toast('已提交 ' + n + ' 个监控任务'); refreshOfficialList(); return; }
-      api('POST', '/flag/tasks', { shell_id: S.shellId, flag_path: paths[i], interval: 30 }).then(function (j) {
+      if (i >= rows.length) { toast('已提交 ' + n + ' 个监控任务'); refreshOfficialList(); return; }
+      api('POST', '/flag/tasks', { shell_id: rows[i].shellId, flag_path: rows[i].path, interval: 30 }).then(function (j) {
         if (j && j.code === 0) n++;
         next(i + 1);
       });

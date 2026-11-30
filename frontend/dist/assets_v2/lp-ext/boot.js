@@ -21,7 +21,7 @@
   if (!window.__lpFlagHunt && !document.getElementById('lp-ext-flaghunt')) {
     var fh = document.createElement('script');
     fh.id = 'lp-ext-flaghunt';
-    fh.src = '/assets_v2/lp-ext/flaghunt.js?v=4';
+    fh.src = '/assets_v2/lp-ext/flaghunt.js?v=5';
     fh.defer = false;
     document.head.appendChild(fh);
   }
