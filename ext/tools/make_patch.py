@@ -50,8 +50,11 @@ def walk(root):
 def emit(diff_lines):
     """difflib 输出的控制行补换行，内容行缺换行时补 \\ No newline 标记。"""
     buf = []
+    in_hunk = False
     for ln in diff_lines:
-        if ln.startswith(("diff --git", "index ", "--- ", "+++ ", "@@")):
+        if not in_hunk and ln.startswith(("diff --git", "index ", "--- ", "+++ ", "@@")):
+            if ln.startswith("@@"):
+                in_hunk = True
             buf.append(ln.rstrip("\r\n") + "\n")
         elif ln.endswith("\n"):
             buf.append(ln)
