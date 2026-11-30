@@ -828,6 +828,7 @@
 
     // 第三遍：sink 匹配
     var seen = Object.create(null);
+    var sinkMatches = [];
     for (var ln2 = 0; ln2 < lines.length; ln2++) {
       var L = lines[ln2];
       if (!L || /^\s*$/.test(L)) continue;
@@ -888,6 +889,7 @@
         var key = S.cat + '|' + S.name + '|' + (useTaint ? useTaint.line : ln2 + 1);
         if (seen[key]) continue;
         seen[key] = 1;
+        sinkMatches.push({ line: ln2, cat: S.cat, start: mm.index, end: mm.index + mm[0].length });
 
         findings.push({
           file: path,
@@ -918,7 +920,13 @@
         var P = PATTERNS[p];
         if (P.lang && P.lang.indexOf(lang) < 0) continue;
         P.re.lastIndex = 0;
-        if (!P.re.test(L3)) continue;
+        var pm = P.re.exec(L3);
+        if (!pm) continue;
+        var duplicate = sinkMatches.some(function (sm) {
+          return sm.line === ln3 && sm.cat === P.cat &&
+            pm.index < sm.end && sm.start < pm.index + pm[0].length;
+        });
+        if (duplicate) continue;
         if (P.cat === 'secret') {
           var mv = /['"]([^'"\s]{6,})['"]/.exec(L3);
           if (mv && SECRET_PLACEHOLDER.test(mv[1])) continue;
