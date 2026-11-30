@@ -1148,7 +1148,7 @@
         var stream = new Blob([raw]).stream().pipeThrough(ds);
         bytes = new Uint8Array(await new Response(stream).arrayBuffer());
       } else {
-        continue; // 其它压缩算法跳过
+        throw new Error('不支持 ZIP method ' + method + '：' + name);
       }
       out.push({ name: name, size: usize, bytes: bytes });
     }
