@@ -384,7 +384,7 @@ async function main() {
 
   if (opts.failOn === 'none') return 0;
   const failOrder = engine.SEV_ORDER[opts.failOn];
-  const hit = findings.some(f => engine.SEV_ORDER[f.sev] <= failOrder);
+  const hit = raw.some(f => engine.SEV_ORDER[f.sev] <= failOrder);
   return hit ? 1 : 0;
 }
 
