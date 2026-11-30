@@ -33,8 +33,6 @@
     } catch (e) { return '.'; }
   }
 
-  var last = null; // { id, path, at }：最近一次 ws/files 请求（用于推断父目录）
-
   function parseUrl(url) {
     var m = FILES_RE.exec(url);
     if (!m) return null;
@@ -56,15 +54,11 @@
   function rewriteUrl(url) {
     var info = parseUrl(url);
     if (!info) return url;
-    if (!isVirtualRootPath(info.path)) {
-      last = { id: info.id, path: info.path, at: Date.now() };
-      return url;
-    }
+    if (!isVirtualRootPath(info.path)) return url;
     var target = virtualRoot();
     var out = /([?&])path=[^&]*/.test(url)
       ? url.replace(/([?&])path=[^&]*/, '$1path=' + encodeURIComponent(target))
       : url + (url.indexOf('?') < 0 ? '?' : '&') + 'path=' + encodeURIComponent(target);
-    last = { id: info.id, path: target, at: Date.now() };
     hintOnce();
     return out;
   }
@@ -83,13 +77,11 @@
     return head || '.';
   }
 
-  function augment(data) {
-    if (!Array.isArray(data) || !data.length) return data;
-    var info = last;
-    if (!info || Date.now() - info.at > 5000) return data;
+  function augment(data, path) {
+    if (!Array.isArray(data) || !data.length || path == null) return data;
     var f = data[0];
     if (!f || typeof f !== 'object' || !('isDir' in f) || !('path' in f) || !('name' in f)) return data;
-    var par = parentOf(info.path);
+    var par = parentOf(path);
     if (!par) return data;
     for (var i = 0; i < data.length; i++) {
       if (data[i] && data[i].name === '..') return data;
@@ -97,14 +89,46 @@
     return [{ name: '..', path: par, isDir: true, size: 0, perms: '0777', modTime: '' }].concat(data);
   }
 
-  // 1) 改写请求路径（axios 走 XHR；fetch 兜底）
+  function augmentResponse(text, url) {
+    try {
+      var info = parseUrl(url);
+      var v = JSON.parse(text);
+      if (v && typeof v === 'object' && v.code === 0 && Array.isArray(v.data)) {
+        var data = augment(v.data, info && info.path);
+        if (data !== v.data) {
+          v.data = data;
+          return JSON.stringify(v);
+        }
+      }
+    } catch (e) {}
+    return text;
+  }
+
+  // 1) 改写请求路径并按各自响应注入父目录（axios 走 XHR；fetch 兜底）
   var origOpen = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function (method, url) {
     var args = Array.prototype.slice.call(arguments);
     try {
       if (typeof url === 'string' && url.indexOf('/ws/files') >= 0) args[1] = rewriteUrl(url);
+      this.__lpFsFixUrl = args[1];
     } catch (e) {}
     return origOpen.apply(this, args);
+  };
+
+  var origSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function () {
+    var xhr = this;
+    var url = this.__lpFsFixUrl;
+    if (url) {
+      var descriptor = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'responseText');
+      if (descriptor && descriptor.get) {
+        Object.defineProperty(xhr, 'responseText', {
+          configurable: true,
+          get: function () { return augmentResponse(descriptor.get.call(xhr), url); }
+        });
+      }
+    }
+    return origSend.apply(this, arguments);
   };
 
   if (window.fetch) {
@@ -114,22 +138,17 @@
       try {
         if (typeof input === 'string' && input.indexOf('/ws/files') >= 0) args[0] = rewriteUrl(input);
       } catch (e) {}
-      return origFetch.apply(this, args);
+      var url = args[0];
+      return origFetch.apply(this, args).then(function (res) {
+        if (typeof url !== 'string' || !parseUrl(url) || !res.clone) return res;
+        return res.clone().text().then(function (text) {
+          var patched = augmentResponse(text, url);
+          if (patched === text) return res;
+          return new Response(patched, { status: res.status, statusText: res.statusText, headers: res.headers });
+        }).catch(function () { return res; });
+      });
     };
   }
-
-  // 2) 注入 ".." 行（axios 的 transformResponse 用全局 JSON.parse 解析）
-  var origParse = JSON.parse;
-  JSON.parse = function () {
-    var v = origParse.apply(this, arguments);
-    try {
-      if (v && typeof v === 'object' && v.code === 0 && Array.isArray(v.data)) {
-        var d = augment(v.data);
-        if (d !== v.data) v.data = d;
-      }
-    } catch (e) {}
-    return v;
-  };
 
   // 3) 单击文件夹直接进入（官方仅支持双击），并避免真双击触发两次
   var lastNav = { el: null, t: 0 };
@@ -184,5 +203,5 @@
   }
 
   // 供调试/自动化使用
-  window.__lpFsFixInfo = function () { return { root: virtualRoot(), last: last }; };
+  window.__lpFsFixInfo = function () { return { root: virtualRoot() }; };
 })();
