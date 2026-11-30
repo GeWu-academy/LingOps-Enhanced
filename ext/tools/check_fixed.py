@@ -62,6 +62,33 @@ def read_bytes(path):
         return f.read()
 
 
+def walk_files(root):
+    root_real = os.path.realpath(root)
+    files = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        kept = []
+        for name in dirnames:
+            full = os.path.join(dirpath, name)
+            rel = os.path.relpath(full, root)
+            if os.path.islink(full):
+                raise ValueError("fixed/ 不能包含目录符号链接：%s" % rel)
+            kept.append(name)
+        dirnames[:] = kept
+        for name in filenames:
+            full = os.path.join(dirpath, name)
+            rel = os.path.relpath(full, root)
+            if os.path.islink(full):
+                raise ValueError("fixed/ 不能包含文件符号链接：%s" % rel)
+            try:
+                inside = os.path.commonpath((root_real, os.path.realpath(full))) == root_real
+            except ValueError:
+                inside = False
+            if not inside:
+                raise ValueError("fixed/ 文件越出目录：%s" % rel)
+            files.append(full)
+    return files
+
+
 def newline_style(raw):
     crlf = raw.count(b"\r\n")
     lf = raw.count(b"\n") - crlf
@@ -102,19 +129,28 @@ def main():
         print("FAIL  找不到源码目录 %s/（请在 AI 修复包目录里运行）" % args.src)
         return 2
 
-    files = []
-    for root, _, names in os.walk(args.fixed):
-        for n in sorted(names):
-            files.append(os.path.join(root, n))
+    try:
+        files = walk_files(args.fixed)
+    except ValueError as exc:
+        print("FAIL  %s" % exc)
+        return 2
     if not files:
         print("FAIL  %s/ 是空的 —— 补丁会是空补丁" % args.fixed)
         return 2
 
     print("== 1. 路径与语法 ==")
     checked = []
+    src_root = os.path.realpath(args.src)
     for fp in files:
         rel = os.path.relpath(fp, args.fixed)
         src_fp = os.path.join(args.src, rel)
+        try:
+            src_inside = os.path.commonpath((src_root, os.path.realpath(src_fp))) == src_root
+        except ValueError:
+            src_inside = False
+        if not src_inside:
+            print("FAIL  %s ← src/ 路径越出目录" % rel)
+            return 2
         if not os.path.isfile(src_fp):
             if os.path.isdir(os.path.dirname(src_fp)):
                 rc, out = syntax_check(fp)
