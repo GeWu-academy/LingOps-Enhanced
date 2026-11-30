@@ -757,6 +757,11 @@
 
   var MAX_CHAIN = 40;
 
+  function simpleAssignment(line) {
+    var m = /^\s*(?:(?:var|let|const|my|local|final|string|int|long|boolean|bool|float|double|Object|[A-Z][A-Za-z0-9_<>,\[\] ]*)\s+)?(\$?[A-Za-z_][A-Za-z0-9_$]*)\s*(?::=|=)(?!=)\s*([^;]+);?\s*$/.exec(line);
+    return m ? { target: m[1], rhs: m[2] } : null;
+  }
+
   function analyzeText(path, rawText, lang, opts) {
     var findings = [];
     var untraced = [];   // 高风险 sink 但没追到污点来源，最后作为低置信提示输出
@@ -769,6 +774,7 @@
 
     // 第一遍：标记 source 行，建立污点集合
     var tainted = Object.create(null); // 变量名 -> {line, label}
+    var clearedAt = Object.create(null); // 变量名 -> 最后一次无条件常量赋值行
     var taintLines = [];     // 每行的污点来源描述（供 sink 行判断）
     var lineSrc = [];        // 每行 source 标签
 
@@ -800,10 +806,40 @@
       for (var i2 = 0; i2 < lines.length; i2++) {
         var l2 = lines[i2];
         if (!l2 || /^\s*$/.test(l2)) continue;
+        var assignment = simpleAssignment(l2);
+        if (assignment && !isNoise(assignment.target)) {
+          var rhsSrc = null;
+          for (var sr = 0; sr < sources.length; sr++) {
+            sources[sr].re.lastIndex = 0;
+            if (sources[sr].re.test(assignment.rhs)) { rhsSrc = sources[sr].label; break; }
+          }
+          var rhsIds = idsOf(assignment.rhs, lang);
+          var rhsHit = null;
+          if (!rhsSrc) {
+            for (var ri = 0; ri < rhsIds.length; ri++) {
+              rhsHit = hasTaintAt(tainted, clearedAt, rhsIds[ri], i2 + 1);
+              if (rhsHit) break;
+            }
+          }
+          var prev = hasTaint(tainted, assignment.target);
+          var prevActive = prev && (!clearedAt[assignment.target] || clearedAt[assignment.target] > i2 + 1);
+          if (rhsSrc || rhsHit) {
+            var next = { line: rhsSrc ? i2 + 1 : rhsHit.line, label: rhsSrc || rhsHit.label, via: rhsSrc ? i2 + 1 : rhsHit.via || rhsHit.line };
+            if (!prevActive || prev.line !== next.line || prev.label !== next.label) {
+              tainted[assignment.target] = next;
+              delete clearedAt[assignment.target];
+              changed = true;
+            }
+          } else if (clearedAt[assignment.target] !== i2 + 1) {
+            clearedAt[assignment.target] = i2 + 1;
+            changed = true;
+          }
+          continue;
+        }
         var ids2 = idsOf(l2, lang);
         var hit = null;
         for (var k = 0; k < ids2.length; k++) {
-          var hv = hasTaint(tainted, ids2[k]);
+          var hv = hasTaintAt(tainted, clearedAt, ids2[k], i2 + 1);
           if (hv) { hit = hv; break; }
         }
         if (!hit) continue;
@@ -811,15 +847,17 @@
         var tg = declTargets(l2, lang);
         for (var t = 0; t < tg.length; t++) {
           if (isNoise(tg[t])) continue;
-          if (!hasTaint(tainted, tg[t])) {
+          if (!hasTaint(tainted, tg[t]) || (clearedAt[tg[t]] && clearedAt[tg[t]] <= i2 + 1)) {
             tainted[tg[t]] = { line: hit.line, label: hit.label, via: hit.via || hit.line };
+            delete clearedAt[tg[t]];
             changed = true;
           }
         }
         // 函数调用返回值赋给变量：var x = foo(tainted)
         var callAssign = /(?:var|let|const|val|def)?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::=|=)\s*[^=]*(?:\([^)]*\))/.exec(l2);
-        if (callAssign && callAssign[1] && !hasTaint(tainted, callAssign[1]) && !isNoise(callAssign[1])) {
+        if (callAssign && callAssign[1] && (!hasTaint(tainted, callAssign[1]) || (clearedAt[callAssign[1]] && clearedAt[callAssign[1]] <= i2 + 1)) && !isNoise(callAssign[1])) {
           tainted[callAssign[1]] = { line: hit.line, label: hit.label, via: hit.via || hit.line };
+          delete clearedAt[callAssign[1]];
           changed = true;
         }
       }
@@ -834,7 +872,7 @@
       var idsL = idsOf(L, lang);
       var rowTaint = null;
       for (var a = 0; a < idsL.length; a++) {
-        var rv = hasTaint(tainted, idsL[a]);
+        var rv = hasTaintAt(tainted, clearedAt, idsL[a], ln2 + 1);
         if (rv) { rowTaint = { line: rv.line, label: rv.label, varName: idsL[a] }; break; }
       }
       var rowSrc = lineSrc[ln2].length > 0;
@@ -869,7 +907,7 @@
         for (var ai = 0; ai < argIds.length; ai++) {
           if (selfSet[argIds[ai]]) continue;
           candN++;
-          var tv = hasTaint(tainted, argIds[ai]);
+          var tv = hasTaintAt(tainted, clearedAt, argIds[ai], ln2 + 1);
           if (tv) { argTaint = { line: tv.line, label: tv.label, varName: argIds[ai] }; break; }
         }
         if (!argTaint) {
@@ -984,6 +1022,12 @@
     if (!id || !(id in t)) return null;
     var v = t[id];
     if (!v || typeof v.line !== 'number') return null;
+    return v;
+  }
+
+  function hasTaintAt(t, cleared, id, line) {
+    var v = hasTaint(t, id);
+    if (!v || (cleared[id] && cleared[id] <= line)) return null;
     return v;
   }
 
