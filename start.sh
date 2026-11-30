@@ -43,14 +43,32 @@ fi
 
 # ---- 扩展服务（端口扫描 / 上传点 / AI 修复包） ----
 SCAN_PID=""
-PG_PID=""
+PG_STARTED=0
 ARTEX_PID=""
+SERVER_PID=""
 WANT_EXT=1
 WANT_ARTEX=1
 for a in "$@"; do
   [ "$a" = "--no-ext" ] && WANT_EXT=0
   [ "$a" = "--no-artex" ] && WANT_ARTEX=0
 done
+
+cleanup() {
+  [ -n "$SCAN_PID" ] && kill "$SCAN_PID" 2>/dev/null || true
+  [ -n "$ARTEX_PID" ] && kill "$ARTEX_PID" 2>/dev/null || true
+  [ -n "$SERVER_PID" ] && kill "$SERVER_PID" 2>/dev/null || true
+  if [ "$PG_STARTED" = "1" ]; then
+    if [ -x "$PG_BIN/pg_ctl" ] && [ -d "$PG_DATA" ]; then
+      "$PG_BIN/pg_ctl" -D "$PG_DATA" stop -m fast >/dev/null 2>&1 \
+        && echo "[PostgreSQL] 已停止" \
+        || echo "[警告] PostgreSQL 停止失败，可手动执行 pg_ctl -D $PG_DATA stop"
+    fi
+    PG_STARTED=0
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 if [ "$WANT_EXT" = "1" ] && [ -f ./ext/lp_scan_server.py ] && command -v python3 >/dev/null 2>&1; then
   if lsof -nP -iTCP:"$EXT_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
@@ -89,7 +107,7 @@ if [ "$WANT_ARTEX" = "1" ] && [ -x ./artex/artex ]; then
     for _ in $(seq 1 40); do port_busy "$PG_PORT" && break; sleep 0.25; done
     if port_busy "$PG_PORT"; then
       echo "[ARTEX] PostgreSQL 已启动 (:$PG_PORT, 日志 /tmp/lingops-pg.log)"
-      PG_PID="pg_ctl"
+      PG_STARTED=1
     else
       echo "[ARTEX] PostgreSQL 启动失败，看 /tmp/lingops-pg.log"
     fi
@@ -120,13 +138,6 @@ fi
 # ---- 主服务 ----
 ./lingops-server "$@" &
 SERVER_PID=$!
-
-cleanup() {
-  [ -n "$SCAN_PID" ] && kill "$SCAN_PID" 2>/dev/null || true
-  [ -n "$ARTEX_PID" ] && kill "$ARTEX_PID" 2>/dev/null || true
-  kill "$SERVER_PID" 2>/dev/null || true
-}
-trap cleanup EXIT INT TERM
 
 READY=""
 for _ in $(seq 1 60); do
