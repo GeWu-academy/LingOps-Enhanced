@@ -2097,6 +2097,10 @@ def multipart_body(field: str, filename: str, content: bytes) -> tuple[bytes, st
 
 def analyze_upload_response(res: FetchResult, filename: str) -> dict:
     text = res.get("body", b"")[:6000].decode("utf-8", "replace")
+    status = res.get("status")
+    if not isinstance(status, int) or not 200 <= status < 300:
+        return {"accepted": False, "evidence": "HTTP %s，非成功响应" % status,
+                "snippet": re.sub(r"\s+", " ", text)[:240], "status": status, "url": ""}
     low = text.lower()
     evidence = ""
     accepted = False
