@@ -188,7 +188,7 @@ awdp-audit: 34 文件 · 严重 5 高危 10 中危 2 低危 19 · 26ms
 | `-v, --version` | — | — | 版本 |
 | `-h, --help` | — | — | 帮助 |
 
-`--exclude` 是 glob，不是正则：`*` 匹配任意字符（含 `/`），`**` 也是，`?` 匹配单字符。
+`--exclude` 是 glob，不是正则：`*` 匹配任意字符（含 `/`），`**` 也是，`?` 匹配单字符。排除目录名时会同时排除其整个子树，目录、ZIP 和单文件输入的行为一致。
 
 ```bash
 awdp-audit . --exclude 'vendor/*' --exclude 'tests/*' --exclude '*.min.js'
