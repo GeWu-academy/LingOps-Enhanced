@@ -714,9 +714,13 @@ def go_re2_ok(patterns):
            "if _,e:=regexp.Compile(l);e!=nil{fmt.Println(\"BAD\\t\"+l+\"\\t\"+e.Error())}}}"]
     with tempfile.TemporaryDirectory() as td:
         p = os.path.join(td, "main.go")
-        open(p, "w").write("\n".join(src))
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(src))
         r = subprocess.run(["go", "run", p], input="\n".join(patterns),
                            capture_output=True, text=True, cwd=td)
+    if r.returncode != 0:
+        detail = (r.stderr or r.stdout).strip()
+        raise RuntimeError("Go RE2 校验失败：" + (detail or "exit %d" % r.returncode))
     bad = [l for l in r.stdout.splitlines() if l.startswith("BAD")]
     return bad
 
