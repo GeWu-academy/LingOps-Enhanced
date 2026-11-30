@@ -2205,7 +2205,7 @@ def detect_upload(base: str, info: dict, opts: dict, emit) -> dict:
             add("page", link, "low", "疑似上传相关页面（HTTP %d）" % page["status"])
 
     # 4) 常见上传接口/目录
-    paths = UPLOAD_PATHS if strength != "fast" else UPLOAD_PATHS[:12]
+    paths = UPLOAD_PATHS if strength not in ("quick", "fast") else UPLOAD_PATHS[:12]
     if strength == "deep":
         paths = UPLOAD_PATHS + ["/upload1", "/upload2", "/uploads.php", "/uploadfile.php",
                                 "/sys/upload", "/fileUpload.do", "/upload/upload.php"]
