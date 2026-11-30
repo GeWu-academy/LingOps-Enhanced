@@ -378,15 +378,18 @@ def fetch(keyword, start_index=0, per_page=300, retries=4):
                 json.dump(data, f)
             return data
         except urllib.error.HTTPError as e:
-            if e.code in (403, 429, 503):
+            if e.code in (403, 429, 503) and attempt + 1 < retries:
+                print("  ! %s@%d HTTP %s" % (keyword, start_index, e.code))
                 time.sleep(20 * (attempt + 1))
                 continue
-            print("  ! %s@%d HTTP %s" % (keyword, start_index, e.code))
-            return {"vulnerabilities": [], "totalResults": 0}
+            raise RuntimeError("NVD 抓取失败：%s@%d HTTP %s" % (keyword, start_index, e.code)) from e
         except Exception as e:  # 网络抖动
             print("  ! %s@%d %s" % (keyword, start_index, e))
-            time.sleep(10 * (attempt + 1))
-    return {"vulnerabilities": [], "totalResults": 0}
+            if attempt + 1 < retries:
+                time.sleep(10 * (attempt + 1))
+                continue
+            raise RuntimeError("NVD 抓取失败：%s@%d %s" % (keyword, start_index, e)) from e
+    raise RuntimeError("NVD 抓取失败：%s@%d 未执行请求" % (keyword, start_index))
 
 
 # 纯 DoS / 资源耗尽类，AWD 场景没有利用价值，直接丢弃避免污染分类
