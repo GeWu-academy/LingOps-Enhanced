@@ -692,35 +692,30 @@
   // 有污点时不回看，避免把真实漏洞降级。
   var SAN_LOOKBACK = { path: 8, ssrf: 8, upload: 6, lfi: 5, prototype: 6, sqli: 3 };
 
-  // 净化结果必须真的流到 sink，否则就是「诱饵」：
-  //   $p = realpath($f); readfile($f);   ← realpath 没用在 readfile 上，照样能穿越
-  function lhsVar(line) {
-    var m = /(?:^|[;,({}\[\n])\s*(?:var|let|const|my|local|final|string|int)?\s*\$?([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::=|=|<-)\s*(?!=)/.exec(line);
-    if (!m) return null;
-    var v = m[1];
-    if (/^(?:var|let|const|return|if|else|for|while|switch|case|echo|print|then|do|new|await)$/.test(v)) return null;
-    return v;
+  function sanitizedAssignmentFlows(line, sanitizer, region, sinkAt) {
+    var sm = sanitizer.exec(line);
+    if (!sm) return false;
+    var assignment = /(?:^|[;,({}\[\n])\s*(?:var|let|const|my|local|final|string|int)?\s*\$?([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::=|=|<-)\s*(?!=)/g;
+    var am;
+    while ((am = assignment.exec(line))) {
+      var end = line.indexOf(';', am.index);
+      if (end < 0) end = line.length;
+      if (sm.index < am.index || sm.index >= end || (typeof sinkAt === 'number' && am.index > sinkAt)) continue;
+      if (/^(?:var|let|const|return|if|else|for|while|switch|case|echo|print|then|do|new|await)$/.test(am[1])) continue;
+      var esc = am[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp('(?:^|[^\\w.])' + esc + '(?![\\w$])').test(region)) return true;
+    }
+    return false;
   }
 
-  function flowsToSink(pl, region) {
-    var v = lhsVar(pl);
-    if (!v) return true;   // 行内净化（basename($_GET['f']) 直接内嵌）交给文本匹配
-    var esc = v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    // 前面不能是 . 或标识符字符（$ 允许，PHP 变量带 $）：req.query.u 里的 u 不是变量 u 的流动
-    return new RegExp('(?:^|[^\\w.])' + esc + '(?![\\w$])').test(region);
-  }
-
-  function sanitizedFor(cat, region, originLine, linesArr, sinkLn) {
+  function sanitizedFor(cat, region, originLine, linesArr, sinkLn, sinkAt) {
     var list = SANITIZERS[cat];
     if (!list) return false;
     for (var i = 0; i < list.length; i++) {
       if (list[i].test(region)) return true;
       if (!originLine || !list[i].test(originLine)) continue;
-      // 污点源与 sink 同行 → 净化是内嵌的（basename($_GET['f']) 直接进 sink）
-      if (!linesArr || originLine === linesArr[sinkLn]) return true;
-      // 跨行时净化结果必须真的流到 sink 参数区，否则是诱饵：
-      //   const u = new URL(req.query.u); fetch(req.query.u);
-      if (flowsToSink(originLine, region)) return true;
+      // 净化调用必须位于赋值右侧，且结果变量流入 sink；sink 后的调用是诱饵。
+      if (sanitizedAssignmentFlows(originLine, list[i], region, sinkAt)) return true;
     }
     // 回看不再因为「有污点源」而整体关闭：净化往往写在独立的赋值语句里
     //   $real = realpath($root . $f);  readfile($real);
@@ -732,7 +727,7 @@
         if (!pl) continue;
         for (var j = 0; j < list.length; j++) {
           if (!list[j].test(pl)) continue;
-          if (flowsToSink(pl, region)) return true;
+          if (sanitizedAssignmentFlows(pl, list[j], region)) return true;
         }
       }
     }
@@ -847,19 +842,30 @@
         if (!mm) continue;
 
         // 取 sink 的参数区（支持跨行调用），只认参数区里的污点变量
-        var region = L.slice(mm.index);
-        var balance = 0, started = false, li = ln2;
+        var matchDepth = 0, callOpen = -1;
+        for (var mi = 0; mi < mm[0].length; mi++) {
+          if (mm[0][mi] === '(') { matchDepth++; callOpen = mi; }
+          else if (mm[0][mi] === ')') matchDepth--;
+        }
+        var sinkAt = mm.index + (matchDepth > 0 && callOpen >= 0 ? callOpen : 0);
+        var region = L.slice(sinkAt);
+        var balance = 0, started = false, li = ln2, closeAt = -1, scanAt = 0;
         for (var guard = 0; guard < 8; guard++) {
-          for (var ci = 0; ci < region.length; ci++) {
+          for (var ci = scanAt; ci < region.length; ci++) {
             var ch = region[ci];
             if (ch === '(') { balance++; started = true; }
-            else if (ch === ')') { balance--; }
+            else if (ch === ')') {
+              balance--;
+              if (started && balance <= 0) { closeAt = ci + 1; break; }
+            }
           }
-          if (!started || balance <= 0) break;
+          if (closeAt >= 0 || !started || balance <= 0) break;
           li++;
           if (li >= lines.length) break;
+          scanAt = region.length;
           region += '\n' + lines[li];
         }
+        if (closeAt >= 0) region = region.slice(0, closeAt);
         var argTaint = null;
         var argIds = idsOf(region, lang);
         var selfSet = Object.create(null);
@@ -877,10 +883,11 @@
           if (candN > 0) { if (wantLow) untraced.push({ ln: ln2, S: S }); continue; }
           // 参数区连标识符都没有（如 system("ls")），是纯静态调用，不算候选
           if (!rowTaint && !rowSrc) continue;
+          if (rowTaint && rowTaint.line > ln2 + 1) continue;
           argTaint = rowTaint;
         }
         var useTaint = argTaint;
-        var isSanitized = sanitizedFor(S.cat, region, useTaint ? srcLines[useTaint.line - 1] : null, lines, ln2)
+        var isSanitized = sanitizedFor(S.cat, region, useTaint ? srcLines[useTaint.line - 1] : null, lines, ln2, sinkAt)
           || fileSanitized(S.cat, text);
         if (isSanitized && S.cat === 'rce' && SHELL_WRAPPER.test(srcLines[ln2] || '')) isSanitized = false;
         if (isSanitized && S.cat !== 'secret') continue;
