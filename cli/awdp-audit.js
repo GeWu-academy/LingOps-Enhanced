@@ -138,8 +138,7 @@ const GLOB_MAX = 256;
 function globToRe(g) {
   if (g.length > GLOB_MAX) throw new Error(`--exclude 通配符过长（${g.length} > ${GLOB_MAX}）：${g.slice(0, 40)}…`);
   const s = g.replace(/\\/g, '/').replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*')
-    .replace(/\?/g, '.').replace(/\u0000/g, '.*');
+    .replace(/\*/g, '.*').replace(/\?/g, '.');
   try {
     return new RegExp(`^${s}$`); // nosec: 模式来自使用者的 --exclude，且已限长
   } catch (e) {
@@ -147,9 +146,17 @@ function globToRe(g) {
   }
 }
 
-function collectFromDir(root, opts, engine) {
+function isExcluded(name, exRes) {
+  const parts = name.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').split('/');
+  for (let i = 1; i <= parts.length; i++) {
+    const candidate = parts.slice(0, i).join('/');
+    if (exRes.some(re => re.test(candidate))) return true;
+  }
+  return false;
+}
+
+function collectFromDir(root, opts, engine, exRes) {
   const out = [];
-  const exRes = opts.exclude.map(globToRe);
   const walk = (dir, rel) => {
     let ents;
     try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
@@ -157,7 +164,7 @@ function collectFromDir(root, opts, engine) {
       const full = path.join(dir, ent.name);
       const r = rel ? `${rel}/${ent.name}` : ent.name;
       if (ent.name === '.DS_Store') continue;
-      if (exRes.some(re => re.test(r))) continue;
+      if (isExcluded(r, exRes)) continue;
       if (ent.isDirectory()) {
         if (!opts.vendor && engine.SKIP_DIR.test(r + '/')) continue;
         walk(full, r);
@@ -194,27 +201,29 @@ function pushText(engine, bag, name, bytes, opts) {
 
 async function gather(engine, opts) {
   const bag = { files: [], added: 0, skipped: 0 };
+  const exRes = opts.exclude.map(globToRe);
   for (const target of opts.targets) {
     const abs = path.resolve(target);
     let st;
     try { st = fs.statSync(abs); } catch (e) { throw new Error(`路径不存在：${target}`); }
 
     if (st.isDirectory()) {
-      const list = collectFromDir(abs, opts, engine);
+      const list = collectFromDir(abs, opts, engine, exRes);
       for (const f of list) pushText(engine, bag, f.path, fs.readFileSync(f.full), opts); // nosec: 扫描目标就是使用者指定的路径
     } else if (/\.zip$/i.test(abs)) {
       const buf = fs.readFileSync(abs);
       const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
       const entries = await engine.readZip(ab);
-      const exRes = opts.exclude.map(globToRe);
       for (const e of entries) {
         const p = e.name.replace(/\\/g, '/');
         if (p.startsWith('__MACOSX/') || /(^|\/)\.DS_Store$/.test(p)) { bag.skipped++; continue; }
-        if (exRes.some(re => re.test(p))) { bag.skipped++; continue; }
+        if (isExcluded(p, exRes)) { bag.skipped++; continue; }
         if (!opts.vendor && engine.SKIP_DIR.test(p)) { bag.skipped++; continue; }
         pushText(engine, bag, p, e.bytes, opts);
       }
     } else {
+      const rel = path.relative(process.cwd(), abs);
+      if (isExcluded(rel, exRes)) { bag.skipped++; continue; }
       pushText(engine, bag, path.basename(abs), fs.readFileSync(abs), opts);
     }
   }
