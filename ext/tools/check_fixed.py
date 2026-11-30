@@ -204,7 +204,11 @@ def main():
     else:
         print("  SKIP  没找到 findings.json，跳过覆盖率检查")
 
-    touched = {rel.replace(os.sep, "/") for rel, _, _ in checked}
+    touched = {
+        rel.replace(os.sep, "/")
+        for rel, src_fp, fp in checked
+        if src_fp is None or read_bytes(src_fp) != read_bytes(fp)
+    }
     sev_rank = {"critical": 0, "high": 1, "medium": 2, "low": 3}
     missing = []
     for f in findings:
