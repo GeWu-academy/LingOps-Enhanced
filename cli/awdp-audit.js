@@ -388,7 +388,9 @@ async function main() {
   return hit ? 1 : 0;
 }
 
-main().then(code => process.exit(code)).catch(err => {
+// 用 exitCode 而不是 process.exit()：stdout 接管道时写入是异步的，
+// 立即退出会把还没刷出的 JSON 截断在 64KB，`awdp-audit -f json | jq` 直接报错。
+main().then(code => { process.exitCode = code; }).catch(err => {
   console.error(`awdp-audit: ${err.message}`);
-  process.exit(2);
+  process.exitCode = 2;
 });
