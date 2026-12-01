@@ -284,7 +284,7 @@ T1.append(T(
     r"(file_put_contents|fwrite)\s*\(\s*[^,]+,\s*\$_(GET|POST|REQUEST)", "critical", 1,
     "写入内容来自用户输入，可写入 PHP 代码"),
   R("kbphp-write-3", "日志投毒入口", "regex",
-    r"(include|require)(_once)?\s*\(?[^;]*(\\.log|/proc/self|/var/log)", "high", 2,
+    r"(include|require)(_once)?\s*\(?[^;]*(\.log|/proc/self|/var/log)", "high", 2,
     "包含日志或 proc 文件，可配合日志投毒 RCE")],
  "写入前 basename + 扩展名白名单；内容做 htmlspecialchars 或 base64 编码。",
  "上传目录放在 webroot 之外并用 nginx location 禁止执行；文件名用 uuid + 固定后缀；\n"
@@ -314,7 +314,7 @@ T1.append(T(
   R("kbphp-info-2", "调试模式开启", "regex",
     r"(APP_DEBUG|display_errors|app\.debug)\s*[=:]\s*(true|1|On|True)", "medium", 2, "生产环境开启调试"),
   R("kbphp-info-3", "敏感文件路径", "regex",
-    r"(\\.env|\\.git/config|composer\\.lock|\\.svn/entries)", "medium", 3, "出现敏感配置文件引用")],
+    r"(\.env|\.git/config|composer\.lock|\.svn/entries)", "medium", 3, "出现敏感配置文件引用")],
  "删除 phpinfo.php 与测试脚本；.env 移出 webroot；nginx 拦截点开头文件。",
  "生产环境 display_errors=Off、APP_DEBUG=false；用 .gitignore + 部署脚本排除 .git；\n"
  "nginx 增加 location ~ /\\.(?!well-known) { deny all; } 与备份文件后缀拦截。",
@@ -432,7 +432,7 @@ T1.append(T(
   R("kbpy-rce-2", "subprocess shell=True", "regex", r"subprocess\.\w+\s*\([^)]*shell\s*=\s*True", "high", 2,
     "shell=True 会经过 shell 解析，需确认参数可信"),
   R("kbpy-rce-3", "format 拼接命令", "regex",
-    r"(os\.system|subprocess\.\w+)\s*\(\s*f[\"'][^\"']*\\{", "high", 2, "f-string 直接拼接命令")],
+    r"(os\.system|subprocess\.\w+)\s*\(\s*f[\"'][^\"']*\{", "high", 2, "f-string 直接拼接命令")],
  "改用列表参数 + shell=False：subprocess.run(['ls','-l',path], shell=False, check=True)",
  "shlex.quote 转义 + 参数白名单；更彻底的是用标准库替代外部命令（pathlib、shutil、ipaddress）。",
  "import subprocess, shlex\npath = request.args['path']\n"
@@ -521,7 +521,7 @@ T1.append(T(
     "execute 参数为拼接字符串"),
   R("kbpy-sqli-2", "SQLAlchemy text 拼接", "regex", r"text\s*\(\s*(f[\"']|\"[^\"']*\"\s*\+)", "critical", 1,
     "text() 内拼接变量"),
-  R("kbpy-sqli-3", "Django extra 使用输入", "regex", r"\.extra\s*\([^)]*(request\.|%s.*%|\\+)", "high", 2,
+  R("kbpy-sqli-3", "Django extra 使用输入", "regex", r"\.extra\s*\([^)]*(request\.|%s.*%|\+)", "high", 2,
     "extra() 拼接 SQL 片段")],
  "cursor.execute(\"SELECT * FROM t WHERE id=%s\", (uid,))",
  "全部使用参数化查询；ORM 用 filter(id=uid)；禁止字符串拼接与 f-string 进 SQL。",

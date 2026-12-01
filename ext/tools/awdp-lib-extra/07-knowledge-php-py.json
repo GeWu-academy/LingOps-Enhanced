@@ -643,7 +643,7 @@
     "rule_id": "kbphp-write-3",
     "name": "日志投毒入口",
     "type": "regex",
-    "pattern": "(include|require)(_once)?\\s*\\(?[^;]*(\\\\.log|/proc/self|/var/log)",
+    "pattern": "(include|require)(_once)?\\s*\\(?[^;]*(\\.log|/proc/self|/var/log)",
     "severity": "high",
     "priority": 2,
     "description": "包含日志或 proc 文件，可配合日志投毒 RCE"
@@ -718,7 +718,7 @@
     "rule_id": "kbphp-info-3",
     "name": "敏感文件路径",
     "type": "regex",
-    "pattern": "(\\\\.env|\\\\.git/config|composer\\\\.lock|\\\\.svn/entries)",
+    "pattern": "(\\.env|\\.git/config|composer\\.lock|\\.svn/entries)",
     "severity": "medium",
     "priority": 3,
     "description": "出现敏感配置文件引用"
@@ -1017,7 +1017,7 @@
     "rule_id": "kbpy-rce-3",
     "name": "format 拼接命令",
     "type": "regex",
-    "pattern": "(os\\.system|subprocess\\.\\w+)\\s*\\(\\s*f[\\\"'][^\\\"']*\\\\{",
+    "pattern": "(os\\.system|subprocess\\.\\w+)\\s*\\(\\s*f[\\\"'][^\\\"']*\\{",
     "severity": "high",
     "priority": 2,
     "description": "f-string 直接拼接命令"
@@ -1244,7 +1244,7 @@
     "rule_id": "kbpy-sqli-3",
     "name": "Django extra 使用输入",
     "type": "regex",
-    "pattern": "\\.extra\\s*\\([^)]*(request\\.|%s.*%|\\\\+)",
+    "pattern": "\\.extra\\s*\\([^)]*(request\\.|%s.*%|\\+)",
     "severity": "high",
     "priority": 2,
     "description": "extra() 拼接 SQL 片段"

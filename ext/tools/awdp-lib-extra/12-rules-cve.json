@@ -1000,7 +1000,7 @@
    "confidence": "high",
    "description": "eval 配合 base64/gzinflate 等解码函数，是 webshell 与后门的典型特征。",
    "type": "regex",
-   "pattern": "(?:eval\\s*\\(\\s*(?:base64_decode|gzinflate|str_rot13|gzuncompress)\\s*\\(|\\$[a-z]\\w*\\s*=\\s*['\\\"]\\\\\\\\x[0-9a-f]{2})",
+   "pattern": "(?:eval\\s*\\(\\s*(?:base64_decode|gzinflate|str_rot13|gzuncompress)\\s*\\(|\\$[a-z]\\w*\\s*=\\s*['\\\"]\\\\x[0-9a-f]{2})",
    "exclude_pattern": "",
    "priority": 1,
    "fix_suggestion": "定位并删除后门文件；排查上传与写入入口",
