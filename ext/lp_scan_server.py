@@ -2538,6 +2538,21 @@ JOBS: dict[str, Job] = {}
 JOBS_LOCK = threading.Lock()
 
 
+def _evict_jobs(max_jobs: int = 30) -> None:
+    """按创建时间淘汰已结束的任务，把 JOBS 压到上限内（调用方需持有 JOBS_LOCK）。
+
+    原来只检查最老的 10 个：它们都在跑时一个也删不掉，之后排在更后面的已结束
+    任务永远不会被淘汰，JOBS 会一直涨。
+    """
+    if len(JOBS) <= max_jobs:
+        return
+    for key in sorted(JOBS, key=lambda k: JOBS[k].created):
+        if len(JOBS) <= max_jobs:
+            break
+        if JOBS[key].status in ("completed", "failed", "cancelled"):
+            JOBS.pop(key, None)
+
+
 # ---------------------------------------------------------------- HTTP 服务
 
 ALLOWED_ORIGIN_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
@@ -2771,10 +2786,7 @@ class Handler(BaseHTTPRequestHandler):
             job = Job(params)
             with JOBS_LOCK:
                 JOBS[job.id] = job
-                if len(JOBS) > 30:
-                    for key in sorted(JOBS, key=lambda k: JOBS[k].created)[:10]:
-                        if JOBS[key].status in ("completed", "failed", "cancelled"):
-                            JOBS.pop(key, None)
+                _evict_jobs()
             threading.Thread(target=run_job, args=(job,), daemon=True).start()
             self._send(200, {"job_id": job.id})
             return
