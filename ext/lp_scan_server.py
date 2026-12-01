@@ -1876,12 +1876,14 @@ def create_awdp_session(params: dict, base_url: str) -> dict:
     findings = [_norm_finding(f) for f in (params.get("findings") or []) if isinstance(f, dict)]
 
     sid = awdp_new_id(name)
-    sdir = os.path.join(awdp_root(), sid)
-    os.makedirs(os.path.join(sdir, "src"), exist_ok=True)
 
     collected, skipped = _awdp_collect(params)
     if not collected:
         raise ValueError("压缩包里没有可用的源码文件（支持 .php/.java/.go/.py/.js/.aspx 等文本源码）")
+
+    # 目录要等校验通过后再建：先建再抛错会在 AWDP 根目录留下空会话目录
+    sdir = os.path.join(awdp_root(), sid)
+    os.makedirs(os.path.join(sdir, "src"), exist_ok=True)
 
     files: list[tuple[str, str, bool]] = []
     for rel, data in collected:
