@@ -19,17 +19,17 @@ import sys
 
 # 已知会让补丁报废 / 功能坏掉的写法。命中即 FAIL。
 BAD_PATTERNS = [
-    (r"\bconst\s+\w+\s*=\s*(getenv|env|\\\$_)",
+    (r"\bconst\s+\w+\s*=\s*(getenv|env|\$_)",
      "PHP 常量不能用函数返回值/变量初始化，会 Fatal error；改成 private static function"),
     (r"\bprivate\s+const\s+\w+\s*=\s*[^'\";\d\s]",
      "PHP 类常量初始化器必须是字面量；改 static function 或普通属性"),
-    (r"extract\s*\(\s*\\\$",
+    (r"extract\s*\(\s*\$",
      "extract() 变量覆盖仍在；改成显式赋值"),
     (r"\$this->viewData",
      "Controller 没有 viewData 属性，模板靠局部变量作用域；这样改会丢功能"),
     (r"===\s*['\"]\*['\"]|Access-Control-Allow-Origin:\s*\*",
      "CORS 仍是通配 *"),
-    (r"\b(md5|sha1)\s*\(\s*\\\$_(GET|POST|REQUEST|COOKIE)",
+    (r"\b(md5|sha1)\s*\(\s*\$_(GET|POST|REQUEST|COOKIE)",
      "用 md5/sha1 直接吃用户输入做安全判断"),
 ]
 
