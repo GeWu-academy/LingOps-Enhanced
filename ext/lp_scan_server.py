@@ -564,7 +564,9 @@ def _ext_ok(path: str) -> bool:
 
 
 def awdp_new_id(name: str) -> str:
-    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    # 秒级时间戳在同一秒内两次上传会生成同一个会话目录，第二次的源码/meta 直接
+    # 覆盖进第一次的会话；加微秒保证唯一（sid 正则允许数字与 -，长度仍 < 120）
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     return "%s-%s" % (stamp, _slug(name))
 
 
