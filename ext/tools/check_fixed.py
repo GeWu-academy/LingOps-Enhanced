@@ -21,8 +21,9 @@ import sys
 BAD_PATTERNS = [
     (r"\bconst\s+\w+\s*=\s*(getenv|env|\\\$_)",
      "PHP 常量不能用函数返回值/变量初始化，会 Fatal error；改成 private static function"),
-    (r"\bprivate\s+const\s+\w+\s*=\s*[^'\";\d\s]",
-     "PHP 类常量初始化器必须是字面量；改 static function 或普通属性"),
+    (r"\bprivate\s+const\s+\w+\s*=\s*(?:new\s|\$|(?!(?i:array)\s*\()(?:[A-Za-z_\\][\w\\]*::)*[A-Za-z_\\][\w\\]*\s*\()",
+     "PHP 类常量初始化器只能是常量表达式，不能调用函数/方法或读变量；"
+     "改 static function 或普通属性"),
     (r"extract\s*\(\s*\\\$",
      "extract() 变量覆盖仍在；改成显式赋值"),
     (r"\$this->viewData",
