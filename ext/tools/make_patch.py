@@ -133,7 +133,7 @@ def self_check(src_root, patch_text, strip=0):
                     ["git", "commit", "-qm", "base", "--allow-empty"]):
             subprocess.run(cmd, cwd=work, env=env, capture_output=True)
         pf = os.path.join(tmp, "p.patch")
-        with open(pf, "w", encoding="utf-8", newline="") as fh:
+        with open(pf, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
             fh.write(patch_text)
         r = subprocess.run(["git", "apply", "--check", "-p1", pf],
                            cwd=work, env=env, capture_output=True, text=True)
@@ -151,7 +151,7 @@ def apply_to(target, patch_text):
     tmp = tempfile.mkdtemp(prefix="mp-apply-")
     try:
         pf = os.path.join(tmp, "p.patch")
-        with open(pf, "w", encoding="utf-8", newline="") as fh:
+        with open(pf, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
             fh.write(patch_text)
         last = ""
         for pnum in range(1, 7):
@@ -211,9 +211,10 @@ def main():
         return
 
     out = args.out or "fixes.patch"
-    with open(out, "w", encoding="utf-8", newline="") as fh:
+    # 源码按 surrogateescape 解码以保留 GBK 等非 UTF-8 原始字节，写回时同样保留
+    with open(out, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
         fh.write(patch)
-    print("\n已生成: %s  (%d 字节)" % (out, len(patch.encode("utf-8"))))
+    print("\n已生成: %s  (%d 字节)" % (out, len(patch.encode("utf-8", "surrogateescape"))))
 
     if args.no_check and not args.apply_to:
         return
