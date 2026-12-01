@@ -248,12 +248,18 @@ def import_json(con, src=POC):
     return total
 
 
+TABLES = ("break_payloads", "break_exploits", "break_bypasses",
+          "vulnerability_templates", "vulnerability_scan_rules")
+
+
 def stats(con):
-    out = {}
-    for t in ("break_payloads", "break_exploits", "break_bypasses",
-              "vulnerability_templates", "vulnerability_scan_rules"):
-        out[t] = con.execute("select count(*) from %s" % t).fetchone()[0]
-    return out
+    have = {r[0] for r in con.execute(
+        "select name from sqlite_master where type='table'")}
+    missing = [t for t in TABLES if t not in have]
+    if missing:
+        raise LookupError("数据库缺少数据表: %s（可能不是 LingOps 数据库，或尚未初始化）"
+                          % ", ".join(missing))
+    return {t: con.execute("select count(*) from %s" % t).fetchone()[0] for t in TABLES}
 
 
 def main():
@@ -263,6 +269,11 @@ def main():
     ap.add_argument("--db", default=DB)
     ap.add_argument("--out", default=POC)
     a = ap.parse_args()
+    # sqlite3.connect() 会顺手创建空文件，--db 打错字时留下 0 字节库再抛无表异常；
+    # 表结构由 lingops-server 初始化，这里只接受已初始化的库。
+    if not os.path.isfile(a.db):
+        sys.exit("数据库文件不存在: %s\n  先用 ./start.sh 启动一次 lingops-server 完成初始化，"
+                 "或检查 --db 路径" % a.db)
     con = connect(a.db)
     try:
         if a.cmd == "export":
@@ -278,7 +289,10 @@ def main():
             print("db upsert:", got)
             print("export:", export(con, a.out))
         else:
-            print(json.dumps(stats(con), ensure_ascii=False, indent=1))
+            try:
+                print(json.dumps(stats(con), ensure_ascii=False, indent=1))
+            except LookupError as exc:
+                sys.exit(str(exc))
     finally:
         con.close()
 
