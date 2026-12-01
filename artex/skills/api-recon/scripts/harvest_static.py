@@ -139,7 +139,11 @@ def main():
 
     print(f"[*] entry: {base}")
     html, status = fetch(base)
-    open(os.path.join(outdir, "index.html"), "w").write(html)
+    if not html:
+        # 入口页拿不到时继续跑只会产出空结果，还以 0 退出，容易让人误以为「目标没有接口」
+        sys.exit(f"[!] 入口页获取失败（HTTP {status or 'ERR'}）：{base}")
+    # lingops:ignore 输出目录已由 safe_outdir() 归一化，拒绝系统/自启目录
+    open(os.path.join(outdir, "index.html"), "w", encoding="utf-8").write(html)
     origin = origin_of(base)
 
     # initial scripts from HTML
