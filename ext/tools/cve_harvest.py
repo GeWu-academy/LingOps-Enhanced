@@ -443,14 +443,19 @@ def versions_of(cve, limit=4):
             for cm in node.get("cpeMatch") or []:
                 if not cm.get("vulnerable"):
                     continue
-                lo, hi = cm.get("versionStartIncluding"), cm.get("versionEndExcluding")
+                lo, lo_op = (cm.get("versionStartIncluding") or None), ">="
+                if not lo:
+                    lo, lo_op = cm.get("versionStartExcluding"), ">"
+                hi, hi_op = (cm.get("versionEndExcluding") or None), "<"
+                if not hi:
+                    hi, hi_op = cm.get("versionEndIncluding"), "<="
                 exact = (cm.get("criteria") or "").split(":")[5] if len((cm.get("criteria") or "").split(":")) > 5 else ""
                 if lo and hi:
-                    s = ">=%s, <%s" % (lo, hi)
+                    s = "%s%s, %s%s" % (lo_op, lo, hi_op, hi)
                 elif hi:
-                    s = "<%s" % hi
+                    s = "%s%s" % (hi_op, hi)
                 elif lo:
-                    s = ">=%s" % lo
+                    s = "%s%s" % (lo_op, lo)
                 elif exact and exact not in ("*", "-"):
                     s = exact
                 else:
