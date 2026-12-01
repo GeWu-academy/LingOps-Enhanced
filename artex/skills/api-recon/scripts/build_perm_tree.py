@@ -56,10 +56,15 @@ def find_auth_file(jsdir):
     return best_fp
 
 
-def parse_aliases(chunk):
+def parse_aliases(chunk, before=''):
+    """压缩 bundle 里别名像 `He=o.DASHBOARD` 这样写在 userRouteAuth 之前，
+    只扫锚点之后的区域会一个都取不到（url 退化成裸变量名）。
+    先扫锚点前的窗口（同名变量以离锚点最近的赋值覆盖），再用锚点后的窗口补缺。"""
     aliases = {}
-    for m in re.finditer(r'([a-zA-Z_$][\w$]*)=o\.([A-Z_0-9]+)\b', chunk[:8000]):
+    for m in re.finditer(r'([a-zA-Z_$][\w$]*)=o\.([A-Z_0-9]+)\b', before):
         aliases[m.group(1)] = m.group(2)
+    for m in re.finditer(r'([a-zA-Z_$][\w$]*)=o\.([A-Z_0-9]+)\b', chunk):
+        aliases.setdefault(m.group(1), m.group(2))
     return aliases
 
 
@@ -86,9 +91,10 @@ def parse_user_route_auth(txt, route_map):
     else:
         obj_src = m.group(1)
 
-    chunk_start = txt.find('userRouteAuth')
-    chunk = txt[chunk_start:chunk_start + 35000]
-    aliases = parse_aliases(chunk)
+    anchor = m.start()
+    chunk = txt[anchor:anchor + 35000]
+    before = txt[max(0, anchor - 20000):anchor]
+    aliases = parse_aliases(chunk, before)
 
     entries = {}
     for em in re.finditer(
