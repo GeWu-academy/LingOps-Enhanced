@@ -2037,11 +2037,15 @@ def fetch(url: str, method: str = "GET", body: bytes | None = None,
             else:
                 conn = http.client.HTTPConnection(host, port, timeout=timeout)
 
-            conn.request(method, path, body=body, headers=h)
-            resp = conn.getresponse()
-            data = resp.read(max_body)
-            hdrs = {k.lower(): v for k, v in resp.getheaders()}
-            conn.close()
+            # 放 finally 里关：探测失败（超时/连接被重置）是最常见路径，
+            # 原来只在成功分支 close，失败时 socket 只能等 GC，批量扫描会堆积 fd
+            try:
+                conn.request(method, path, body=body, headers=h)
+                resp = conn.getresponse()
+                data = resp.read(max_body)
+                hdrs = {k.lower(): v for k, v in resp.getheaders()}
+            finally:
+                conn.close()
 
             if resp.status in (301, 302, 303, 307, 308) and hdrs.get("location"):
                 cur = urljoin(cur, hdrs["location"])
