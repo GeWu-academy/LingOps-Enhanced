@@ -83,14 +83,24 @@ function hasTool(bin) {
   return TOOLS[bin];
 }
 function compiles(code, lang, file) {
-  const ext = lang === 'python' ? '.py' : lang === 'php' ? '.php' : '.js';
+  if (lang === 'python') {
+    if (!hasTool('python3')) return null;
+    // 用 ast.parse 从 stdin 检查语法。py_compile 会在临时目录写 __pycache__/*.pyc，
+    // 清理逻辑按源文件名找 .pyc 本来就找不到它，审计一个 .py 就在 /tmp 留一个 .pyc。
+    try {
+      execFileSync('python3', ['-c', 'import ast,sys; ast.parse(sys.stdin.read())'],
+        { input: code, stdio: ['pipe', 'pipe', 'pipe'] });
+      return null;
+    } catch (e) {
+      const msg = (e.stderr && e.stderr.toString()) || e.message || 'unknown';
+      return msg.split('\n').filter(Boolean).slice(0, 3).join(' / ');
+    }
+  }
+  const ext = lang === 'php' ? '.php' : '.js';
   const tmp = path.join(os.tmpdir(), 'lp-mask-' + process.pid + '-' + Math.random().toString(36).slice(2) + ext);
   try {
     fs.writeFileSync(tmp, code);
-    if (lang === 'python') {
-      if (!hasTool('python3')) return null;
-      execFileSync('python3', ['-m', 'py_compile', tmp], { stdio: 'pipe' });
-    } else if (lang === 'php') {
+    if (lang === 'php') {
       if (!hasTool('php')) return null;
       const r = execFileSync('php', ['-l', tmp], { stdio: 'pipe', encoding: 'utf8' });
       if (!/No syntax errors/i.test(r)) return 'php -l: ' + r.trim();
@@ -105,7 +115,6 @@ function compiles(code, lang, file) {
     return msg.split('\n').filter(Boolean).slice(0, 3).join(' / ');
   } finally {
     try { fs.unlinkSync(tmp); } catch (_) {}
-    try { fs.rmSync(tmp.replace(ext, '') + '.pyc', { force: true }); } catch (_) {}
   }
 }
 
