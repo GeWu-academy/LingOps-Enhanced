@@ -249,12 +249,29 @@
   });
 
   // --- fetch Hook ---
+  // fetch 的第一个参数可以是字符串、URL 或 Request；后两种此前只取到 URL（URL 甚至取不到），
+  // 方法和请求体一律按 init 推断，于是 Request 里真正的 POST body 被记成 GET/null。
+  function describeFetchInput(input, init) {
+    const isReq = input && typeof input === 'object' &&
+      typeof input.url === 'string' && typeof input.method === 'string';
+    let url = '';
+    if (typeof input === 'string') url = input;
+    else if (isReq) url = input.url;
+    else if (input && typeof input.href === 'string') url = input.href;
+    const method = ((init && init.method) || (isReq && input.method) || 'GET').toUpperCase();
+    return { isReq: isReq, url: url, method: method };
+  }
+
   const rawFetch = window.fetch;
   window.fetch = async function (input, init) {
-    const url = typeof input === 'string' ? input : (input && input.url) || '';
-    const method = ((init && init.method) || 'GET').toUpperCase();
+    const info = describeFetchInput(input, init);
+    const url = info.url;
+    const method = info.method;
     const reqHeaders = (init && init.headers) || {};
-    const reqBody = init && init.body ? trunc(init.body) : null;
+    let reqBody = init && init.body ? trunc(init.body) : null;
+    if (!reqBody && info.isReq && input.body) {
+      try { reqBody = trunc(await input.clone().text()); } catch (e) { /* body 已消费或不可克隆 */ }
+    }
 
     const mock = matchMock(url);
     if (mock && !CONFIG.forward) {
