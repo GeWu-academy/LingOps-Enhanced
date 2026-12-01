@@ -202,4 +202,6 @@ if (JSONOUT) {
     }
   }
 }
-process.exit(structural === 0 ? 0 : 1);
+// 用 exitCode 而不是 process.exit()：stdout 接管道时写入是异步的，JSON 超过
+// 64KB 管道缓冲时立即退出会把尾部截断，`mask-audit --json | jq` 直接报错。
+process.exitCode = structural === 0 ? 0 : 1;
