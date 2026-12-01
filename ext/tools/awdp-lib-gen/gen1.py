@@ -1,5 +1,7 @@
 import json, os
-OUT = "/Users/shu/ctf/ctf工具包/LingOps_v0.2_darwin_arm64/ext/tools/awdp-lib-extra"
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+OUT = os.path.join(ROOT, "ext", "tools", "awdp-lib-extra")
 
 def R(rid, name, typ, pat, sev="high", pri=2, desc=""):
     return {"rule_id": rid, "name": name, "type": typ, "pattern": pat,
