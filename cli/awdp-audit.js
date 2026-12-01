@@ -138,8 +138,9 @@ const GLOB_MAX = 256;
 function globToRe(g) {
   if (g.length > GLOB_MAX) throw new Error(`--exclude 通配符过长（${g.length} > ${GLOB_MAX}）：${g.slice(0, 40)}…`);
   const s = g.replace(/\\/g, '/').replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*')
-    .replace(/\?/g, '.').replace(/\u0000/g, '.*');
+    .replace(/\*\*\//g, '\u0000').replace(/\*\*/g, '\u0001')
+    .replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]')
+    .replace(/\u0000/g, '(?:.*/)?').replace(/\u0001/g, '.*');
   try {
     return new RegExp(`^${s}$`); // nosec: 模式来自使用者的 --exclude，且已限长
   } catch (e) {
