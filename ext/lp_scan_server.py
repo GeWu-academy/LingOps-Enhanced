@@ -617,13 +617,16 @@ def _awdp_collect(params: dict) -> tuple[list[tuple[str, bytes]], int]:
 
     for item in params.get("files") or []:
         if not isinstance(item, dict):
+            skipped += 1
             continue
         rel = _safe_rel(item.get("path"))
-        if not rel or rel in seen or AWDP_SKIP_DIR.search(rel):
+        # 与 zip 分支同一套过滤：两条上传通道必须扫同一批文件，否则结果随通道而变
+        if not rel or rel in seen or AWDP_SKIP_DIR.search(rel) or not _ext_ok(rel):
             skipped += 1
             continue
         text = item.get("text")
         if not isinstance(text, str):
+            skipped += 1
             continue
         data = text.encode("utf-8", "replace")
         if len(data) > AWDP_MAX_FILE_BYTES:
