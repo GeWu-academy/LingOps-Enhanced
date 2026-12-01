@@ -45,6 +45,7 @@
   }
 
   function openPanel(tab) {
+    if (typeof tab !== 'string') tab = '';   // onclick 直挂本函数时收到的是事件对象，不能拼进 URL
     if (overlay) {
       overlay.style.display = 'flex';
       if (tab) {
@@ -132,7 +133,7 @@
       '<path d="M21 21l-4.3-4.3"/></svg><span>端口扫描</span>';
     fab.onmouseenter = function () { fab.style.transform = 'translateY(-2px)'; };
     fab.onmouseleave = function () { fab.style.transform = 'none'; };
-    fab.onclick = openPanel;
+    fab.onclick = function () { openPanel(); };
     document.body.appendChild(fab);
   }
 
