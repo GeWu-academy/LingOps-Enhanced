@@ -51,7 +51,11 @@ def syntax_check(path):
     if lang == "php":
         return sh(["php", "-l", path])
     if lang == "python":
-        return sh(["python3", "-m", "py_compile", path])
+        # py_compile 会把 .pyc 写进 fixed/__pycache__，下次检查把它当成新文件报
+        # 「路径对不上」；ast.parse 只读文件不产字节码
+        return sh(["python3", "-c",
+                   "import ast,sys; ast.parse(open(sys.argv[1],'rb').read(), sys.argv[1])",
+                   path])
     if lang == "node":
         return sh(["node", "--check", path])
     return 0, ""
@@ -103,8 +107,13 @@ def main():
         return 2
 
     files = []
-    for root, _, names in os.walk(args.fixed):
+    for root, dirs, names in os.walk(args.fixed):
+        # fixed/ 里可能残留 __pycache__/.pyc（旧版本脚本自己写的、或 AI 整体拷贝来的），
+        # 它们不是要验收的源码，混进来会被判成「src/ 里没有这个文件」
+        dirs[:] = [d for d in dirs if d not in ("__pycache__", ".git", "node_modules")]
         for n in sorted(names):
+            if n.endswith((".pyc", ".pyo")):
+                continue
             files.append(os.path.join(root, n))
     if not files:
         print("FAIL  %s/ 是空的 —— 补丁会是空补丁" % args.fixed)
