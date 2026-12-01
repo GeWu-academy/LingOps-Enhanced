@@ -2801,6 +2801,17 @@ def export_json(job: Job) -> dict:
     return snap
 
 
+_CSV_FORMULA_PREFIX = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_cell(v):
+    # 标题 / Server / URL 都来自被扫描目标，Excel 会把 = + - @ 开头的单元格当公式执行；
+    # 前置单引号让它按文本显示（OWASP CSV Injection 的通用处置）
+    if isinstance(v, str) and v.startswith(_CSV_FORMULA_PREFIX):
+        return "'" + v
+    return v
+
+
 def export_csv(job: Job) -> str:
     buf = io.StringIO()
     writer = csv.writer(buf)
@@ -2815,9 +2826,11 @@ def export_csv(job: Job) -> str:
             up = up_map.get(port, {})
             detail = " | ".join("%s[%s] %s" % (i["type"], i["risk"], i["url"])
                                 for i in up.get("items", []))
-            writer.writerow([h["ip"], port, p.get("service", ""), web.get("status", ""),
-                             web.get("title", ""), web.get("server", ""),
-                             len(up.get("items", [])), up.get("score", "none"), detail])
+            writer.writerow([_csv_cell(h["ip"]), port, _csv_cell(p.get("service", "")),
+                             _csv_cell(web.get("status", "")), _csv_cell(web.get("title", "")),
+                             _csv_cell(web.get("server", "")),
+                             len(up.get("items", [])), _csv_cell(up.get("score", "none")),
+                             _csv_cell(detail)])
     return buf.getvalue()
 
 
