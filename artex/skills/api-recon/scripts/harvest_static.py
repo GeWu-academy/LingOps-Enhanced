@@ -16,7 +16,7 @@ Static SPA bundle harvester. Framework-agnostic; tuned for webpack + Vite.
 
 Stdlib only. TLS verification is disabled (recon against self-signed/internal hosts).
 """
-import sys, os, re, ssl, json, urllib.request, urllib.parse
+import sys, os, re, ssl, json, hashlib, threading, urllib.request, urllib.parse
 
 _HOME = os.path.expanduser('~')
 FORBIDDEN_ROOTS = ('/etc', '/usr', '/bin', '/sbin', '/boot', '/dev', '/proc', '/sys', '/root',
@@ -151,15 +151,25 @@ def main():
     print(f"[*] {len(seed)} scripts referenced in HTML")
 
     have = {}  # url -> local path
+    written, write_lock = set(), threading.Lock()
     def dl(url):
+        if url in have: return have[url]
         fn = os.path.basename(urllib.parse.urlparse(url).path)
         if not fn.endswith(".js"): return None
-        lp = os.path.join(jsdir, fn)
-        if url in have: return have[url]
         data, st = fetch(url, binary=True)
-        if st == 200 and data and not data[:15].lstrip().startswith(b"<"):
-            open(lp, "wb").write(data); have[url] = lp; return lp
-        return None
+        if not (st == 200 and data and not data[:15].lstrip().startswith(b"<")): return None
+        with write_lock:
+            if url in have: return have[url]
+            # 不同 host 上的同名 chunk（多 CDN / 微前端）不能互相覆盖，
+            # 否则后写的那个会把前一个的内容顶掉，扫描时整块少扫
+            lp = os.path.join(jsdir, fn)
+            if lp in written:
+                stem, ext = os.path.splitext(fn)
+                lp = os.path.join(jsdir, "%s.%s%s" % (stem, hashlib.sha1(url.encode()).hexdigest()[:10], ext))
+            written.add(lp)
+            with open(lp, "wb") as fh: fh.write(data)
+            have[url] = lp
+        return lp
 
     with ThreadPoolExecutor(max_workers=20) as ex:
         list(ex.map(dl, seed))
