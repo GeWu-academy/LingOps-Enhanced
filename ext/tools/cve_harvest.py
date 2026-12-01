@@ -361,8 +361,11 @@ def fetch(keyword, start_index=0, per_page=300, retries=4):
     tag = re.sub(r"[^a-z0-9]+", "-", keyword.lower()).strip("-")
     path = os.path.join(CACHE, "%s-%d-%d.json" % (tag, start_index, per_page))
     if os.path.isfile(path) and os.path.getsize(path) > 100:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
+        try:
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            pass  # 缓存被中断写了半截：忽略并重新抓取，别让 --resume 永久坏掉
     params = {
         "keywordSearch": keyword,
         "resultsPerPage": str(per_page),
@@ -374,8 +377,10 @@ def fetch(keyword, start_index=0, per_page=300, retries=4):
             req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
             with urllib.request.urlopen(req, timeout=120) as r:
                 data = json.loads(r.read().decode("utf-8"))
-            with open(path, "w", encoding="utf-8") as f:
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(data, f)
+            os.replace(tmp, path)  # 原子替换：进程被杀也不会留下半截缓存
             return data
         except urllib.error.HTTPError as e:
             if e.code in (403, 429, 503):
