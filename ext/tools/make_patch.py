@@ -117,16 +117,13 @@ def self_check(src_root, patch_text, strip=0):
     tmp = tempfile.mkdtemp(prefix="mp-check-")
     try:
         work = os.path.join(tmp, "w")
-        shutil.copytree(src_root, work)
-        for _ in range(strip):          # 校验时按同样的层级裁剪
-            sub = os.listdir(work)
-            if len(sub) == 1 and os.path.isdir(os.path.join(work, sub[0])):
-                inner = os.path.join(work, sub[0])
-                for name in os.listdir(inner):
-                    shutil.move(os.path.join(inner, name), os.path.join(work, name))
-                os.rmdir(inner)
-            else:
-                break
+        os.makedirs(work, exist_ok=True)
+        # 按 build_patch 同样的 strip_rel 规则落盘，而不是「顶层只有一个目录才压平」：
+        # 源码根下若还有别的文件（如 README.md），那种启发式就裁不动，patch 校验会误报失败。
+        for rel, fp in walk(src_root).items():
+            dst = os.path.join(work, *strip_rel(rel, strip).split("/"))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(fp, dst)
         env = dict(os.environ, GIT_AUTHOR_NAME="mp", GIT_AUTHOR_EMAIL="mp@local",
                    GIT_COMMITTER_NAME="mp", GIT_COMMITTER_EMAIL="mp@local")
         for cmd in (["git", "init", "-q"], ["git", "add", "-A"],
