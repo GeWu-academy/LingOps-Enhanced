@@ -91,7 +91,10 @@ def main() -> int:
         print(f"[跳过] 已经是 {name.decode()}")
         return 0
 
-    shutil.copy2(BIN, BIN + ".bak")
+    # .bak 只保存第一次补丁前的原始二进制；每次都覆盖会让重复执行/回滚把
+    # 已经被改过的版本存成「原始备份」，ARTEX 的名称就再也恢复不回来了
+    if not os.path.exists(BIN + ".bak"):
+        shutil.copy2(BIN, BIN + ".bak")
     open(BIN, "wb").write(bytes(data))
     os.chmod(BIN, 0o755)
     for line in changed:
