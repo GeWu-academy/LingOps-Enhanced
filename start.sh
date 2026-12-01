@@ -52,9 +52,20 @@ for a in "$@"; do
   [ "$a" = "--no-artex" ] && WANT_ARTEX=0
 done
 
+port_busy() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
+ext_healthy() {
+  local body
+  body=$(curl -fsS --max-time 2 "http://127.0.0.1:$1/api/health" 2>/dev/null) || return 1
+  printf '%s' "$body" | grep -q '"ok": *true' || return 1
+  printf '%s' "$body" | grep -q '"version"'
+}
+
 if [ "$WANT_EXT" = "1" ] && [ -f ./ext/lp_scan_server.py ] && command -v python3 >/dev/null 2>&1; then
-  if lsof -nP -iTCP:"$EXT_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+  if ext_healthy "$EXT_PORT"; then
     echo "[扩展] 已在运行: http://127.0.0.1:$EXT_PORT"
+  elif port_busy "$EXT_PORT"; then
+    echo "[扩展] 端口 $EXT_PORT 已被其他程序占用（/api/health 不是 LingOps 扫描扩展），端口扫描/上传点/AI 修复包不可用"
+    echo "       停止占用进程后重试，或改用 bash start-ext.sh 12802 单独启动"
   else
     python3 ./ext/lp_scan_server.py --port "$EXT_PORT" >/tmp/lingops-scan-ext.log 2>&1 &
     SCAN_PID=$!
@@ -65,7 +76,6 @@ elif [ "$WANT_EXT" = "1" ]; then
 fi
 
 # ---- ARTEX（LLM 自治渗透，独立进程 + PostgreSQL） ----
-port_busy() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
 
 if [ "$WANT_ARTEX" = "1" ] && [ -x ./artex/artex ]; then
   # 0) 首次运行：从模板生成 config.json（仓库里不放真口令）
