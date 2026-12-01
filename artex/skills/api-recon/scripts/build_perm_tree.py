@@ -22,6 +22,26 @@ Adjust ROOTS / PREFIX_PARENT / EXTRA_PARENT per target if heuristics miss nodes.
 """
 import re, json, os, sys, glob, argparse
 
+_HOME = os.path.expanduser('~')
+FORBIDDEN_ROOTS = ('/etc', '/usr', '/bin', '/sbin', '/boot', '/dev', '/proc', '/sys', '/root',
+                   '/System', '/Library/LaunchDaemons', '/Library/LaunchAgents', '/var/root',
+                   os.path.join(_HOME, '.ssh'), os.path.join(_HOME, '.aws'),
+                   os.path.join(_HOME, '.gnupg'), os.path.join(_HOME, '.config', 'autostart'),
+                   os.path.join(_HOME, 'Library', 'LaunchAgents'), os.path.join(_HOME, 'Library', 'LaunchDaemons'))
+
+
+def safe_outdir(p):
+    """Normalize the output dir; refuse NUL bytes and system/persistence dirs (同其它 recon 脚本)。"""
+    if not isinstance(p, str) or not p.strip() or '\x00' in p:
+        sys.exit('[!] invalid output dir')
+    ap = os.path.realpath(os.path.abspath(os.path.expanduser(p)))
+    for root in FORBIDDEN_ROOTS:
+        root = os.path.realpath(root)
+        if ap == root or ap.startswith(root + os.sep):
+            sys.exit('[!] refusing to write into %s' % ap)
+    return ap
+
+
 DEFAULT_ROOTS = [
     'MONITOR', 'THREAT', 'ASSETS_RISK', 'INVESTIGATION', 'MANAGEMENT',
     'AGENT_EVIDENCE', 'MDR', 'PLATFORM',
@@ -156,7 +176,9 @@ def main():
     ap.add_argument('--config', help='patch stubs into config.json')
     ap.add_argument('--role', default='SUPER_ADMIN', help='role_type in role_permissions stub')
     args = ap.parse_args()
-    os.makedirs(args.outdir, exist_ok=True)
+    outdir = safe_outdir(args.outdir)
+    args.outdir = outdir
+    os.makedirs(outdir, exist_ok=True)  # lingops:ignore 上一行 safe_outdir 已拒绝系统/持久化目录
 
     route_map_path = os.path.join(args.outdir, 'route_map.json')
     if not os.path.exists(route_map_path):
