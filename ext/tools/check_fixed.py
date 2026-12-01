@@ -39,8 +39,12 @@ EXT_LANG = {".php": "php", ".py": "python", ".js": "node", ".mjs": "node"}
 def sh(argv):
     # 列表传参、不经 shell：文件名来自上传的源码包（可能含 " ; $() ` 等），
     # 用 shell=True 拼字符串会把文件名变成命令。
-    p = subprocess.run(argv, stdout=subprocess.PIPE,
-                       stderr=subprocess.STDOUT, text=True, errors="replace")
+    try:
+        p = subprocess.run(argv, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, text=True, errors="replace")
+    except OSError as exc:
+        # 本机没装 php/node/python3 时不能把检查结果当成语法错误
+        return None, "%s 无法执行：%s" % (os.path.basename(argv[0]), exc)
     return p.returncode, p.stdout.strip()
 
 
@@ -118,6 +122,11 @@ def main():
         if not os.path.isfile(src_fp):
             if os.path.isdir(os.path.dirname(src_fp)):
                 rc, out = syntax_check(fp)
+                if rc is None:
+                    warns.append("语法检查跳过：%s（%s）" % (rel, out))
+                    print("  WARN  %s  %s" % (rel, out))
+                    checked.append((rel, None, fp))
+                    continue
                 if rc != 0:
                     errors.append("语法错误（新增文件）：%s\n%s" % (rel, out))
                     print("  FAIL  %s  %s" % (rel, out.splitlines()[0] if out else "syntax"))
@@ -130,6 +139,11 @@ def main():
             print("  FAIL  %s  ← src/ 里没有这个文件" % rel)
             continue
         rc, out = syntax_check(fp)
+        if rc is None:
+            warns.append("语法检查跳过：%s（%s）" % (rel, out))
+            print("  WARN  %s  %s" % (rel, out))
+            checked.append((rel, src_fp, fp))
+            continue
         if rc != 0:
             errors.append("语法错误：%s\n%s" % (rel, out))
             print("  FAIL  %s  %s" % (rel, out.splitlines()[0] if out else "syntax"))
