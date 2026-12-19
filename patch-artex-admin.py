@@ -62,7 +62,8 @@ def main() -> int:
         print(f"[错误] 找不到 {BIN}（这个包是 darwin 版才有 artex/）")
         return 1
 
-    data = bytearray(open(BIN, "rb").read())
+    with open(BIN, "rb") as f:
+        data = bytearray(f.read())
     changed = []
 
     cur = bytes(data[OFF_SUB:OFF_SUB + 5])
@@ -92,7 +93,8 @@ def main() -> int:
         return 0
 
     shutil.copy2(BIN, BIN + ".bak")
-    open(BIN, "wb").write(bytes(data))
+    with open(BIN, "wb") as f:
+        f.write(bytes(data))
     os.chmod(BIN, 0o755)
     for line in changed:
         print("[改写] " + line)
@@ -103,6 +105,12 @@ def main() -> int:
         if r.returncode != 0:
             print("[警告] codesign 失败，ARTEX 会被系统直接杀掉：")
             print(r.stderr.strip())
+            try:
+                shutil.copy2(BIN + ".bak", BIN)
+            except OSError as exc:
+                print("[严重] 二进制回滚失败：%s" % exc)
+            else:
+                print("[回滚] 已恢复补丁前的二进制")
             return 1
         print("[签名] ad-hoc 重签名完成")
     print("完成。重启生效： ./stop.sh && ./start.sh")
