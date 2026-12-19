@@ -50,7 +50,8 @@ def find_auth_file(jsdir):
             continue
         m = re.search(r'userRouteAuth=\{MONITOR:', txt)
         if m and len(txt) > best_len:
-            best_fp, best_len = fp, len(m.group(0))
+            # 记文件长度而不是匹配串长度：匹配串定长 23，条件恒为真只会选中 glob 里最后一个文件
+            best_fp, best_len = fp, len(txt)
         elif 'userRouteAuth' in txt and best_fp is None:
             best_fp = fp
     return best_fp
