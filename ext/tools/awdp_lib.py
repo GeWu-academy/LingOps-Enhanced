@@ -43,6 +43,13 @@ JSON_FIELDS = {
     "danger_functions", "code_patterns", "input_sources", "match_rules",
     "bypass_methods", "tags", "references",
 }
+# 与建表默认值保持一致：SQL 里显式写入 NULL 会覆盖列默认值，
+# 缺字段的条目会直接撞 NOT NULL（severity）或落成 NULL 被导出成 null。
+RULE_DEFAULTS = {"severity": "high", "confidence": "medium", "type": "regex",
+                 "priority": 5, "framework": "", "source_type": "builtin",
+                 "template_id": 0, "hit_count_total": 0}
+KB_DEFAULTS = {"severity": "high", "source_type": "builtin"}
+
 NOW = (datetime.datetime.utcnow() + datetime.timedelta(hours=8)).strftime(
     "%Y-%m-%d %H:%M:%S+08:00")
 
@@ -93,16 +100,19 @@ def upsert_knowledge(con, items):
     n = 0
     for it in items:
         row = _norm(it, KB_COLS)
-        row.setdefault("source_type", "builtin")
+        for k, v in KB_DEFAULTS.items():
+            if row.get(k) is None:
+                row[k] = v
         row["is_builtin"] = 1
         row["is_active"] = row.get("is_active") if row.get("is_active") is not None else 1
         cur = con.execute("select id from vulnerability_templates where name=?", (row["name"],))
         hit = cur.fetchone()
         names = list(row.keys())
         if hit:
-            sets = ",".join('"%s"=?' % c for c in names)
+            upd = [c for c in names if it.get(c) is not None or c in ("is_builtin", "is_active")]
+            sets = ",".join('"%s"=?' % c for c in upd)
             con.execute("update vulnerability_templates set %s, updated_at=? where id=?" % sets,
-                        [row[c] for c in names] + [NOW, hit[0]])
+                        [row[c] for c in upd] + [NOW, hit[0]])
             tid = hit[0]
         else:
             ph = ",".join("?" * len(names))
@@ -134,19 +144,16 @@ def upsert_rules(con, items):
     n = 0
     for it in items:
         row = _norm(it, RULE_COLS)
-        row.setdefault("type", "regex")
-        row.setdefault("confidence", "medium")
-        row.setdefault("priority", 5)
-        row.setdefault("framework", "")
-        row.setdefault("source_type", "builtin")
-        row.setdefault("template_id", 0)
-        row.setdefault("hit_count_total", 0)
+        for k, v in RULE_DEFAULTS.items():
+            if row.get(k) is None:
+                row[k] = v
         row["is_builtin"] = 1
         row["is_active"] = 1
         if not row.get("rule_id") or not row.get("pattern"):
             continue
         names = list(row.keys())
-        sets = ",".join('"%s"=excluded."%s"' % (c, c) for c in names if c != "rule_id")
+        upd = [c for c in names if it.get(c) is not None or c in ("is_builtin", "is_active")]
+        sets = ",".join('"%s"=excluded."%s"' % (c, c) for c in upd if c != "rule_id")
         ph = ",".join("?" * len(names))
         con.execute(
             "insert into vulnerability_scan_rules (created_at,updated_at,%s) values (?,?,%s) "
