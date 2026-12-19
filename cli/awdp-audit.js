@@ -314,9 +314,18 @@ async function main() {
   if (opts.listRules) { console.log(renderRules(engine)); return 0; }
 
   if (!opts.targets.length) { console.error(HELP); return 2; }
-  if (!(opts.minSev in engine.SEV_ORDER)) throw new Error(`--min-sev 取值无效：${opts.minSev}`);
-  if (opts.failOn !== 'none' && !(opts.failOn in engine.SEV_ORDER)) throw new Error(`--fail-on 取值无效：${opts.failOn}`);
+  if (!Object.hasOwn(engine.SEV_ORDER, opts.minSev)) throw new Error(`--min-sev 取值无效：${opts.minSev}`);
+  if (opts.failOn !== 'none' && !Object.hasOwn(engine.SEV_ORDER, opts.failOn)) throw new Error(`--fail-on 取值无效：${opts.failOn}`);
   if (!['text', 'json'].includes(opts.format)) throw new Error(`--format 取值无效：${opts.format}`);
+  if (opts.cats) {
+    if (!opts.cats.length) throw new Error('--cat 至少需要一个类别');
+    for (const cat of opts.cats) {
+      if (!Object.hasOwn(engine.CAT_LABEL, cat)) throw new Error(`--cat 取值无效：${cat}`);
+    }
+  }
+  if (opts.lang !== null && !Object.hasOwn(engine.LANG_LABEL, opts.lang)) {
+    throw new Error(`--lang 取值无效：${opts.lang}`);
+  }
 
   const t0 = Date.now();
   const bag = await gather(engine, opts);
