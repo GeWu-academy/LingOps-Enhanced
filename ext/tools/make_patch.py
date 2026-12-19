@@ -36,13 +36,31 @@ def to_lines(text):
 
 def walk(root):
     out = {}
+    root_real = os.path.realpath(root)
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        kept = []
+        for name in dirnames:
+            if name in SKIP_DIRS:
+                continue
+            dirpath_full = os.path.join(dirpath, name)
+            rel = os.path.relpath(dirpath_full, root).replace(os.sep, "/")
+            if os.path.islink(dirpath_full):
+                raise ValueError("补丁目录不能包含符号链接：%s" % rel)
+            kept.append(name)
+        dirnames[:] = kept
         for fn in filenames:
             if fn in (".DS_Store",) or fn.endswith((".pyc", ".swp", "~")):
                 continue
             fp = os.path.join(dirpath, fn)
             rel = os.path.relpath(fp, root).replace(os.sep, "/")
+            if os.path.islink(fp):
+                raise ValueError("补丁目录不能包含符号链接：%s" % rel)
+            try:
+                inside = os.path.commonpath((root_real, os.path.realpath(fp))) == root_real
+            except ValueError:
+                inside = False
+            if not inside:
+                raise ValueError("补丁文件越出目录：%s" % rel)
             out[rel] = fp
     return out
 
@@ -190,7 +208,10 @@ def main():
     if not os.path.isdir(args.fixed):
         sys.exit("找不到改好的目录: %s" % args.fixed)
 
-    patch, changed = build_patch(args.src, args.fixed, args.allow_delete, args.strip)
+    try:
+        patch, changed = build_patch(args.src, args.fixed, args.allow_delete, args.strip)
+    except ValueError as exc:
+        sys.exit(str(exc))
     if not changed:
         sys.exit("没有任何改动（fixed/ 与 src/ 内容一致）")
 

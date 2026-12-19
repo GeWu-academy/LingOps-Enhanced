@@ -40,6 +40,43 @@ class MakePatchTests(unittest.TestCase):
     def test_nonempty_new_file_without_final_newline(self):
         self.apply_patch({}, {'value.txt': 'value'})
 
+    def test_file_symlinks_are_rejected_in_both_trees(self):
+        for linked_tree in ['src', 'fixed']:
+            with self.subTest(linked_tree=linked_tree), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                source = root / 'src'
+                fixed = root / 'fixed'
+                outside = root / 'outside.txt'
+                source.mkdir()
+                fixed.mkdir()
+                outside.write_text('SECRET-EXTERNAL-CONTENT\n')
+                (source / 'value.txt').write_text('value\n')
+                (fixed / 'value.txt').write_text('value\n')
+                try:
+                    (root / linked_tree / 'value.txt').unlink()
+                    (root / linked_tree / 'value.txt').symlink_to(outside)
+                except OSError as exc:
+                    self.skipTest(f'cannot create symlink: {exc}')
+                with self.assertRaisesRegex(ValueError, '符号链接'):
+                    make_patch.build_patch(str(source), str(fixed))
+
+    def test_directory_symlinks_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'src'
+            fixed = root / 'fixed'
+            outside = root / 'outside'
+            source.mkdir()
+            fixed.mkdir()
+            outside.mkdir()
+            (outside / 'secret.txt').write_text('SECRET-EXTERNAL-CONTENT\n')
+            try:
+                (fixed / 'linked').symlink_to(outside, target_is_directory=True)
+            except OSError as exc:
+                self.skipTest(f'cannot create symlink: {exc}')
+            with self.assertRaisesRegex(ValueError, '符号链接'):
+                make_patch.build_patch(str(source), str(fixed))
+
 
 if __name__ == '__main__':
     unittest.main()
