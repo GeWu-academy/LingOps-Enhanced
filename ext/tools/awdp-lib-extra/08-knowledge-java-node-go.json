@@ -97,7 +97,7 @@
     "rule_id": "kbcve-22947-1",
     "name": "Actuator 全端点暴露",
     "type": "regex",
-    "pattern": "management\\.endpoints\\.web\\.exposure\\.include\\s*=\\s*\\\\*",
+    "pattern": "management\\.endpoints\\.web\\.exposure\\.include\\s*=\\s*\\*",
     "severity": "critical",
     "priority": 1,
     "description": "Actuator 暴露所有端点"
@@ -228,7 +228,7 @@
     "rule_id": "kbjava-act-1",
     "name": "Actuator 全开",
     "type": "regex",
-    "pattern": "management\\.endpoints\\.web\\.exposure\\.include\\s*=\\s*\\\\*",
+    "pattern": "management\\.endpoints\\.web\\.exposure\\.include\\s*=\\s*\\*",
     "severity": "critical",
     "priority": 1,
     "description": "暴露全部 Actuator 端点"
@@ -1162,7 +1162,7 @@
     "rule_id": "kbnode-rce-1",
     "name": "exec 拼接输入",
     "type": "regex",
-    "pattern": "(exec|execSync)\\s*\\(\\s*(`[^`]*\\\\$\\{|[^)]*\\+\\s*req\\.)",
+    "pattern": "(exec|execSync)\\s*\\(\\s*(`[^`]*\\$\\{|[^)]*\\+\\s*req\\.)",
     "severity": "critical",
     "priority": 1,
     "description": "exec 模板字符串/拼接含请求数据"
@@ -1527,7 +1527,7 @@
     "rule_id": "kbnode-sqli-1",
     "name": "模板字符串进 SQL",
     "type": "regex",
-    "pattern": "(query|raw)\\s*\\(\\s*(`[^`]*\\\\$\\{|[^)]*\\+\\s*req\\.)",
+    "pattern": "(query|raw)\\s*\\(\\s*(`[^`]*\\$\\{|[^)]*\\+\\s*req\\.)",
     "severity": "critical",
     "priority": 1,
     "description": "SQL 语句拼接请求数据"
@@ -1545,7 +1545,7 @@
     "rule_id": "kbnode-sqli-3",
     "name": "where 传字符串",
     "type": "regex",
-    "pattern": "where\\s*:\\s*(`|['\\\"][^'\\\"]*\\\\$\\\\{)",
+    "pattern": "where\\s*:\\s*(`|['\\\"][^'\\\"]*\\$\\{)",
     "severity": "high",
     "priority": 2,
     "description": "where 传字符串模板，会被当原始 SQL"
@@ -1673,7 +1673,7 @@
     "rule_id": "kbgo-sqli-1",
     "name": "Raw/Exec 拼接",
     "type": "regex",
-    "pattern": "\\.(Raw|Exec|Query|QueryRow)\\s*\\(\\s*(fmt\\.Sprintf|`[^`]*\\\\$\\{|[^)]*\\+\\s*(r\\.|name|id))",
+    "pattern": "\\.(Raw|Exec|Query|QueryRow)\\s*\\(\\s*(fmt\\.Sprintf|`[^`]*\\$\\{|[^)]*\\+\\s*(r\\.|name|id))",
     "severity": "critical",
     "priority": 1,
     "description": "SQL 语句拼接外部数据"

@@ -335,7 +335,7 @@ add("x3-php-header-inject", "header 拼接未过滤换行", "php", "crlf", "medi
     "过滤 \\r\\n；使用框架的 Response 对象",
     conf="medium")
 add("x3-php-eval-obfuscated", "eval 混淆后门特征", "php", "rce", "critical",
-    r"(?:eval\s*\(\s*(?:base64_decode|gzinflate|str_rot13|gzuncompress)\s*\(|\$[a-z]\w*\s*=\s*['\"]\\\\x[0-9a-f]{2})",
+    r"(?:eval\s*\(\s*(?:base64_decode|gzinflate|str_rot13|gzuncompress)\s*\(|\$[a-z]\w*\s*=\s*['\"]\\x[0-9a-f]{2})",
     "eval 配合 base64/gzinflate 等解码函数，是 webshell 与后门的典型特征。",
     "定位并删除后门文件；排查上传与写入入口",
     conf="high", prio=1)

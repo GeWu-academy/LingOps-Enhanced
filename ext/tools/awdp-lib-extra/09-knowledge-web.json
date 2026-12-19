@@ -113,7 +113,7 @@
     "rule_id": "kbxpath-3",
     "name": "未使用变量绑定",
     "type": "regex",
-    "pattern": "XPathExpression[\\s\\S]{0,80}\\\\+",
+    "pattern": "XPathExpression[\\s\\S]{0,80}\\+",
     "severity": "medium",
     "priority": 2,
     "description": "表达式拼接而非绑定变量"
@@ -688,7 +688,7 @@
     "rule_id": "kbupload-3",
     "name": "上传目录可执行",
     "type": "regex",
-    "pattern": "(uploads?|files?|attach)[^\\n]{0,60}\\\\.(php|phtml|jsp)",
+    "pattern": "(uploads?|files?|attach)[^\\n]{0,60}\\.(php|phtml|jsp)",
     "severity": "high",
     "priority": 2,
     "description": "上传目录存在可执行脚本"
@@ -1108,7 +1108,7 @@
     "rule_id": "kblog-1",
     "name": "日志拼接用户输入",
     "type": "regex",
-    "pattern": "(error_log|logger\\.\\w+|console\\.log|log\\.\\w+)\\s*\\([^)]*(\\\\\\$_(GET|POST|SERVER)|req\\.(headers|query))",
+    "pattern": "(error_log|logger\\.\\w+|console\\.log|log\\.\\w+)\\s*\\([^)]*(\\$_(GET|POST|SERVER)|req\\.(headers|query))",
     "severity": "medium",
     "priority": 2,
     "description": "日志内容直接拼接用户输入"
@@ -1117,7 +1117,7 @@
     "rule_id": "kblog-2",
     "name": "日志文件可包含",
     "type": "regex",
-    "pattern": "(include|require)[^;]{0,80}(\\\\.log|access_log|error_log)",
+    "pattern": "(include|require)[^;]{0,80}(\\.log|access_log|error_log)",
     "severity": "critical",
     "priority": 1,
     "description": "包含日志文件，可被日志投毒 RCE"
