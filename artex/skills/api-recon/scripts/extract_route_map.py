@@ -6,6 +6,8 @@ Scan downloaded JS chunks for routeMap / routeLink style objects:
   KEY:{name:"...",link:"/path"}
 
 Writes route_map.json — used by build_perm_tree.py to resolve alias refs.
+Routes may be spread over several chunks; entries are merged across all files
+(first definition wins on a key conflict, files scanned in name order).
 """
 import re, json, os, sys, glob
 
@@ -34,27 +36,31 @@ def main():
     jsdir, outdir = sys.argv[1], safe_outdir(sys.argv[2])
     os.makedirs(outdir, exist_ok=True)  # lingops:ignore 输出目录已由 safe_outdir() 归一化，拒绝系统/自启目录
 
-    best = {}
-    best_file = None
+    routes = {}
+    sources = set()
     pat = re.compile(r'([A-Z_][A-Z0-9_]*):\{name:"([^"]*)",link:"([^"]+)"')
 
-    for fp in glob.glob(os.path.join(jsdir, '*.js')):
+    for fp in sorted(glob.glob(os.path.join(jsdir, '*.js'))):
         try:
             txt = open(fp, encoding='utf-8', errors='ignore').read()
         except Exception:
             continue
-        hits = pat.findall(txt)
-        if len(hits) > len(best):
-            best = {k: {'name': n, 'link': l} for k, n, l in hits}
-            best_file = fp
+        added = 0
+        for k, n, l in pat.findall(txt):
+            if k in routes:
+                continue
+            routes[k] = {'name': n, 'link': l}
+            added += 1
+        if added:
+            sources.add(os.path.basename(fp))
 
-    if not best:
+    if not routes:
         print('[!] no routeMap pattern found — widen regex or grep manually')
         sys.exit(1)
 
     out = os.path.join(outdir, 'route_map.json')
-    json.dump(best, open(out, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
-    print(f'[+] {len(best)} routes from {os.path.basename(best_file)} -> {out}')
+    json.dump(routes, open(out, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+    print(f'[+] {len(routes)} routes from {len(sources)} file(s) -> {out}')
 
 if __name__ == '__main__':
     main()
