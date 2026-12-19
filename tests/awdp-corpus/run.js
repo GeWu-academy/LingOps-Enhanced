@@ -2,14 +2,14 @@
 /*
  * AWDP 深度审计引擎 · 回归自测
  *
- *   node run.js              跑全部 4 套语料，只打汇总
+ *   node run.js              跑全部 5 套语料，只打汇总
  *   node run.js -v           逐文件打印命中/漏报/误报
  *   node run.js --json       机器可读输出
  *
  * 换引擎（比如测自己改过的版本）：
  *   LP_FILE=/path/to/awdpplus.js node run.js
  *
- * 退出码：0 = 全部通过，1 = 有回归。
+ * 退出码：0 = 全部通过，1 = 有回归，3 = 语料缺失或不完整。
  */
 const fs = require('fs');
 const path = require('path');
@@ -36,11 +36,11 @@ const CORPUS = path.join(HERE, 'corpus');
 
 // expect: 'hit' = 每个文件都必须报出问题；'clean' = 一个都不许报；'high' = 必须报出高危以上
 const SUITES = [
-  { dir: 'vuln', expect: 'hit', label: '真漏洞' },
-  { dir: 'safe', expect: 'clean', label: '安全代码' },
-  { dir: 'regress', expect: 'hit', label: '回归' },
-  { dir: 'modern', expect: 'hit', label: '新型漏洞' },
-  { dir: 'adversarial', expect: 'high', label: '对抗语料',
+  { dir: 'vuln', expect: 'hit', label: '真漏洞', expected: 34 },
+  { dir: 'safe', expect: 'clean', label: '安全代码', expected: 27 },
+  { dir: 'regress', expect: 'hit', label: '回归', expected: 12 },
+  { dir: 'modern', expect: 'hit', label: '新型漏洞', expected: 17 },
+  { dir: 'adversarial', expect: 'high', label: '对抗语料', expected: 15,
     // 已文档化的盲区：obj[k]=v 与 arr[i]=x 在无类型信息时不可区分，只报低置信
     knownMiss: ['x08_js_proto_direct.js'] }
 ];
@@ -57,7 +57,10 @@ let failed = 0;
 
 for (const suite of SUITES) {
   const dir = path.join(CORPUS, suite.dir);
-  if (!fs.existsSync(dir)) continue;
+  if (!fs.existsSync(dir)) {
+    console.error(`缺少语料目录：${dir}`);
+    process.exit(3);
+  }
   const rows = [];
   for (const name of fs.readdirSync(dir).sort()) {
     const findings = scanFile(path.join(dir, name));
@@ -70,6 +73,10 @@ for (const suite of SUITES) {
     const known = !ok && (suite.knownMiss || []).includes(name);
     if (!ok && !known) failed++;
     rows.push({ file: name, ok: ok || known, known, findings: findings.map(f => f.sev + '/' + f.cat + '/' + f.name + '@' + f.line) });
+  }
+  if (rows.length !== suite.expected) {
+    console.error(`${suite.label}语料数量不完整：期望 ${suite.expected}，实际 ${rows.length}（${dir}）`);
+    process.exit(3);
   }
   const known = rows.filter(r => r.known).length;
   const pass = rows.length - known - rows.filter(r => !r.ok).length;
