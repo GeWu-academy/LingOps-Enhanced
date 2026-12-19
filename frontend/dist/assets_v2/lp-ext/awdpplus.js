@@ -1219,6 +1219,15 @@
   /* =====================================================================
    * 7. 扫描执行
    * ===================================================================== */
+  function compareFindings(a, b) {
+    var aSev = Object.prototype.hasOwnProperty.call(SEV_ORDER, a.sev) ? SEV_ORDER[a.sev] : 9;
+    var bSev = Object.prototype.hasOwnProperty.call(SEV_ORDER, b.sev) ? SEV_ORDER[b.sev] : 9;
+    var d = aSev - bSev;
+    if (d) return d;
+    if (a.file !== b.file) return a.file < b.file ? -1 : 1;
+    return a.line - b.line;
+  }
+
   function runScan() {
     var t0 = performance.now();
     state.findings = [];
@@ -1232,12 +1241,7 @@
         console.warn('[awdpplus] analyze failed', f.path, e);
       }
     }
-    state.findings.sort(function (a, b) {
-      var d = (SEV_ORDER[a.sev] || 9) - (SEV_ORDER[b.sev] || 9);
-      if (d) return d;
-      if (a.file !== b.file) return a.file < b.file ? -1 : 1;
-      return a.line - b.line;
-    });
+    state.findings.sort(compareFindings);
     state.scannedAt = new Date();
     state.elapsed = Math.round(performance.now() - t0);
     return state.findings;
@@ -2065,6 +2069,7 @@
     stripComments: stripComments,   // 供回归测试校验「注释/docstring 屏蔽」是否过度
     analyzeFile: function (path, text, opts) { return analyzeText(path, text, langOf(path) || 'php', opts); },
     state: state,
+    compareFindings: compareFindings,
     open: ensureUI,
     createAiSession: createAiSession,
     version: VERSION
