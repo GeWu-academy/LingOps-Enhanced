@@ -236,19 +236,32 @@ def parse_targets(text: str) -> tuple[list[str], list[int]]:
                 continue
         elif re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}-\d{1,3}", raw):
             base, last = raw.split("-")
+            try:
+                ipaddress.IPv4Address(base)
+                last = int(last)
+            except ValueError:
+                continue
+            if not 0 <= last <= 255:
+                continue
             a = _ip_to_int(base) & 0xFFFFFF00
-            for i in range(1, int(last) + 1):
+            for i in range(1, last + 1):
                 hosts.append(_int_to_ip(a + i))
         elif re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}-\d{1,3}(\.\d{1,3}){3}", raw):
             a, b = raw.split("-")
-            start, end = _ip_to_int(a), _ip_to_int(b)
+            try:
+                start, end = int(ipaddress.IPv4Address(a)), int(ipaddress.IPv4Address(b))
+            except ValueError:
+                continue
             if end < start:
                 start, end = end, start
             if end - start > MAX_TARGETS:
                 continue
             hosts = [_int_to_ip(v) for v in range(start, end + 1)]
         elif re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", raw):
-            hosts = [raw]
+            try:
+                hosts = [str(ipaddress.IPv4Address(raw))]
+            except ValueError:
+                continue
         else:
             try:
                 hosts = [socket.gethostbyname(raw)]
