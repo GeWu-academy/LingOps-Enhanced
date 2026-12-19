@@ -27,6 +27,7 @@
     // FILE: path/to/file.php
 """
 import argparse
+import ntpath
 import os
 import re
 import sys
@@ -44,6 +45,8 @@ RE_FENCE = re.compile(r"^[ \t]*(?P<marker>`{3,})(?P<info>[^`]*)$")
 
 def clean_path(p):
     p = p.strip().strip("'\"`").replace("\\", "/")
+    if ntpath.splitdrive(p)[0]:
+        return None
     for pre in ("./", "src/", "fixed/"):
         if p.startswith(pre):
             p = p[len(pre):]
@@ -52,6 +55,15 @@ def clean_path(p):
     if not parts or ".." in parts:
         return None
     return "/".join(parts)
+
+
+def resolve_under(root, rel):
+    root = os.path.realpath(root)
+    target = os.path.realpath(os.path.join(root, rel))
+    try:
+        return target if os.path.commonpath((root, target)) == root else None
+    except ValueError:
+        return None
 
 
 def parse(text):
@@ -137,12 +149,16 @@ def main():
     src_ok = os.path.isdir(args.src)
     written, warned = 0, 0
     for rel, body in files:
-        srcp = os.path.join(args.src, rel)
+        srcp = resolve_under(args.src, rel)
+        dst = resolve_under(args.out, rel)
+        if srcp is None or dst is None:
+            print("[跳过] %s —— 路径越出 src/ 或输出目录" % rel)
+            warned += 1
+            continue
         if src_ok and not os.path.isfile(srcp) and not args.force:
             print("[跳过] %s —— src/ 里没有这个文件（确认路径，或加 --force）" % rel)
             warned += 1
             continue
-        dst = os.path.join(args.out, rel)
         os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
         # 跟随原文件的换行风格，避免整文件 diff
         if os.path.isfile(srcp):
