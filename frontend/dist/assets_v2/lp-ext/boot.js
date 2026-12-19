@@ -12,7 +12,7 @@
   if (!window.__lpFsFix && !document.getElementById('lp-ext-fsfix')) {
     var fsfix = document.createElement('script');
     fsfix.id = 'lp-ext-fsfix';
-    fsfix.src = '/assets_v2/lp-ext/fsfix.js?v=2';
+    fsfix.src = '/assets_v2/lp-ext/fsfix.js?v=3';
     fsfix.defer = false;
     document.head.appendChild(fsfix);
   }
