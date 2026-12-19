@@ -503,9 +503,9 @@ node tests/awdp-corpus/run.js -v    # 逐文件看命中/漏报/误报
 ## 怎么确认「我拿到的是改过的包」
 
 ```bash
-grep -o "v1\.[0-9]\.[0-9]" frontend/dist/assets_v2/lp-ext/awdpplus.js | head -1   # 应为 v1.3.2
+grep -o "VERSION = '[0-9.]*'" frontend/dist/assets_v2/lp-ext/awdpplus.js | head -1  # 应为 VERSION = '1.3.9'
 grep -o "awdpplus.js?v=[0-9]*" frontend/dist/assets_v2/lp-ext/boot.js             # 应为 ?v=12
-grep -c "团队作战室" frontend/dist/assets_v2/lp-ext/boot.js                        # 应为 0
+grep -c "openTeam" frontend/dist/assets_v2/lp-ext/boot.js || test "$?" -eq 1     # 应为 0
 node tests/awdp-corpus/run.js                                                    # 退出码 0
 ```
 
