@@ -50,6 +50,17 @@ UA = "Mozilla/5.0 (spa-api-recon spider)"
 SKIP_EXT = re.compile(r'\.(css|png|jpe?g|gif|svg|ico|woff2?|ttf|pdf|zip|mp4|webp|js)(\?|$)', re.I)
 API_HINT = re.compile(r'/(?:api|rest|service|ajax|action|do|rpc|graphql|v\d|admin|backend)\b', re.I)
 
+def url_origin(u):
+    """同源判定用的 (scheme, host, port)；默认端口归一化，无法解析返回 None。"""
+    p = urllib.parse.urlparse(u)
+    try:
+        port = p.port
+    except ValueError:
+        return None
+    if port is None:
+        port = {'http': 80, 'https': 443}.get(p.scheme.lower())
+    return (p.scheme.lower(), (p.hostname or '').lower(), port)
+
 def fetch(url, cookie):
     h = {"User-Agent": UA}
     if cookie: h["Cookie"] = cookie
@@ -104,6 +115,7 @@ def main():
     # lingops:ignore 上一行 safe_outdir 已做 realpath + 系统目录黑名单，此处为安全路径
     os.makedirs(args.outdir, exist_ok=True)
     origin = "{0.scheme}://{0.netloc}".format(urllib.parse.urlparse(base))
+    origin_key = url_origin(base)
     inc = safe_re(args.include, 0, '--include') if args.include else None
     exc = safe_re(args.exclude, re.I, '--exclude') if args.exclude else None
 
@@ -128,7 +140,8 @@ def main():
             for href in p.links:
                 if href.startswith(("mailto:", "tel:", "javascript:", "#")): continue
                 nxt = urllib.parse.urljoin(url, href).split("#")[0]
-                if not nxt.startswith(origin): continue
+                # 前缀比较会把 target.test.evil.example 当成同源，--cookie 会跟着发出去
+                if url_origin(nxt) != origin_key: continue
                 if SKIP_EXT.search(nxt): continue
                 if exc and exc.search(nxt): continue
                 if inc and not inc.search(nxt): continue
