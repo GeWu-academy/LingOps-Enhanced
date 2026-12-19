@@ -25,13 +25,13 @@ class HttpJsonTests(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join()
 
-    def request(self, body, content_length=None):
+    def request(self, body, content_length=None, path='/api/awdp/delete'):
         conn = http.client.HTTPConnection(*self.server.server_address, timeout=2)
         try:
             headers = {'Content-Type': 'application/json'}
             if content_length is not None:
                 headers['Content-Length'] = str(content_length)
-            conn.request('POST', '/api/awdp/delete', body=body, headers=headers)
+            conn.request('POST', path, body=body, headers=headers)
             # Let the broken negative-length implementation finish reading until EOF.
             if content_length is not None:
                 conn.sock.shutdown(socket.SHUT_WR)
@@ -96,6 +96,15 @@ class HttpJsonTests(unittest.TestCase):
     def test_valid_object_reaches_route_validation(self):
         status, body, _ = self.request('{}')
         self.assertEqual(status, 404, body)
+
+    def test_non_string_targets_are_client_errors(self):
+        for path in ['/api/discover', '/api/scan']:
+            for value in [[], {}, 7, True]:
+                with self.subTest(path=path, value=value):
+                    status, body, _ = self.request(json.dumps({'targets': value}), path=path)
+                    self.assertEqual(status, 400, body)
+                    self.assertIn('error', json.loads(body))
+                    self.test_health_remains_available()
 
     def test_health_remains_available(self):
         conn = http.client.HTTPConnection(*self.server.server_address, timeout=2)
