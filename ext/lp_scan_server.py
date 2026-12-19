@@ -1869,15 +1869,23 @@ def _awdp_copy_make_patch(sdir: str) -> None:
 
 def create_awdp_session(params: dict, base_url: str) -> dict:
     name = str(params.get("name") or "upload.zip")
+    sid = awdp_new_id(name)
+    sdir = os.path.join(awdp_root(), sid)
+    os.makedirs(os.path.join(sdir, "src"))
+    try:
+        return _create_awdp_session(params, base_url, sid, sdir)
+    except Exception:
+        shutil.rmtree(sdir, ignore_errors=True)
+        raise
+
+
+def _create_awdp_session(params: dict, base_url: str, sid: str, sdir: str) -> dict:
+    name = str(params.get("name") or "upload.zip")
     scan_type = str(params.get("scan_type") or "break").lower()
     if scan_type not in ("break", "fix"):
         scan_type = "break"
     engine = str(params.get("engine") or "awdpplus")
     findings = [_norm_finding(f) for f in (params.get("findings") or []) if isinstance(f, dict)]
-
-    sid = awdp_new_id(name)
-    sdir = os.path.join(awdp_root(), sid)
-    os.makedirs(os.path.join(sdir, "src"), exist_ok=True)
 
     collected, skipped = _awdp_collect(params)
     if not collected:
