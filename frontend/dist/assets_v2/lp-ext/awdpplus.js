@@ -885,7 +885,7 @@
         if (isSanitized && S.cat === 'rce' && SHELL_WRAPPER.test(srcLines[ln2] || '')) isSanitized = false;
         if (isSanitized && S.cat !== 'secret') continue;
 
-        var key = S.cat + '|' + S.name + '|' + (useTaint ? useTaint.line : ln2 + 1);
+        var key = S.cat + '|' + S.name + '|' + (ln2 + 1) + '|' + (useTaint ? useTaint.line : ln2 + 1);
         if (seen[key]) continue;
         seen[key] = 1;
 
