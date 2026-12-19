@@ -59,10 +59,12 @@ const SKIP_DIRS = new Set(['__pycache__', 'node_modules', '.git', 'dist-info', '
 // ---- 收集文件 -------------------------------------------------------------
 function collect(p, out) {
   let st;
-  try { st = fs.statSync(p); } catch (_) { return; }
+  try { st = fs.statSync(p); } catch (e) { throw new Error(`无法读取路径 ${p}: ${e.message}`); }
   if (st.isFile()) { out.push(p); return; }
   let names;
-  try { names = fs.readdirSync(p, { withFileTypes: true }); } catch (_) { return; }
+  try { names = fs.readdirSync(p, { withFileTypes: true }); } catch (e) {
+    throw new Error(`无法读取目录 ${p}: ${e.message}`);
+  }
   for (const e of names) {
     if (out.length >= CAP) return;
     if (e.isDirectory()) {
@@ -111,7 +113,12 @@ function compiles(code, lang, file) {
 
 // ---- 主循环 ---------------------------------------------------------------
 const files = [];
-collect(path.resolve(target), files);
+try {
+  collect(path.resolve(target), files);
+} catch (e) {
+  console.error(e.message);
+  process.exit(2);
+}
 
 const rows = [];
 let checked = 0, skipped = 0, lineMismatch = 0, broke = 0, unmasked = 0, minified = 0;
