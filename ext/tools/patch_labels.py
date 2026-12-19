@@ -68,8 +68,7 @@ RULE_PAGE_OLD = '"/api/v1/awdp/scan-rules",{params:{page_size:500}}'
 RULE_PAGE_NEW = '"/api/v1/awdp/scan-rules",{params:{page_size:3000}}'
 
 PATCHES = (("语言筛选", UT_OLD, UT_NEW), ("语言标签", KT_OLD, KT_NEW),
-           ("分类标签", ET_OLD, ET_NEW), ("来源筛选改名", GH_DRAFT, GH_NEW),
-           ("来源筛选", GH_OLD, GH_NEW),
+           ("分类标签", ET_OLD, ET_NEW), ("来源筛选", (GH_OLD, GH_DRAFT), GH_NEW),
            ("来源筛选生效", SRC_OLD, SRC_NEW),
            ("知识库分页", KB_PAGE_OLD, KB_PAGE_NEW),
            ("规则分页", RULE_PAGE_OLD, RULE_PAGE_NEW))
@@ -93,11 +92,14 @@ def main():
         for name, old, new in PATCHES:
             if new in s:
                 continue
-            if old not in s:
+            # 同一处改动可能有多种历史锚点（如「NVD 采集」草稿名），命中任意一个即可
+            anchors = old if isinstance(old, tuple) else (old,)
+            anchor = next((a for a in anchors if a in s), None)
+            if anchor is None:
                 print("!! %s 中找不到「%s」锚点，官方 bundle 可能已升级，需人工核对" % (os.path.basename(path), name))
                 rc = 1
                 continue
-            s = s.replace(old, new, 1)
+            s = s.replace(anchor, new, 1)
             pending.append(name)
         if not pending:
             print("已是最新：%s" % os.path.basename(path))
