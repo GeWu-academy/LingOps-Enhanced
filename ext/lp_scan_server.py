@@ -565,7 +565,7 @@ def _ext_ok(path: str) -> bool:
 
 def awdp_new_id(name: str) -> str:
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    return "%s-%s" % (stamp, _slug(name))
+    return "%s-%s-%s" % (stamp, uuid.uuid4().hex, _slug(name))
 
 
 def awdp_session_dir(sid: str) -> str | None:
