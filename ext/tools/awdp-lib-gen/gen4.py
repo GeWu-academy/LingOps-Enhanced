@@ -1,5 +1,7 @@
 import json, os
-OUT="/Users/shu/ctf/ctf工具包/LingOps_v0.2_darwin_arm64/ext/tools/awdp-lib-extra"
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+OUT = os.path.join(ROOT, "ext", "tools", "awdp-lib-extra")
 # (rule_id, name, language, framework, category, severity, confidence, type, pattern, desc, fix)
 S=[
 # ---- PHP sinks ----
